@@ -6,15 +6,11 @@
 ; of airlines using same/similar liveries.
 ; No ICAO operator code can occur in the file more than once.
 
-; ===========================================================================
-; Existing groups (kept as-is)
-; ===========================================================================
-
 ; Aer Lingus
 EIN EUK
 
 ; Ryan Air
-RYR RUK
+RYR RUK LDA
 
 ; ===========================================================================
 ; North American mainline + mergers + codeshare regionals.

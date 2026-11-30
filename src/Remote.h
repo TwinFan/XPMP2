@@ -39,7 +39,6 @@ struct RmtAcCacheTy {
     double lat;                         ///< degree latitude
     double lon;                         ///< degree longitude
     double alt_ft;                      ///< feet altitude
-    XPLMDrawInfo_t  drawInfo;           ///< position and orientation last sent
     std::vector<float> v;               ///< dataRef values
     bool bValid     : 1;                ///< is this object valid? (Will be reset in case of exceptions)
     bool bVisible   : 1;                ///< Shall this plane be drawn at the moment?

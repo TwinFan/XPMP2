@@ -53,6 +53,37 @@ namespace XPMP2 {
 /// The id of our flight loop callback
 XPLMFlightLoopID gFlightLoopID = nullptr;
 
+/// Pointer to XPLMInstanceSetPositionDouble
+typedef void(*pXPLMInstanceSetPositionDoubleTy)(XPLMInstanceRef,
+                                                const XPLMDrawInfoDouble_t* pDrawInfo,
+                                                const float data[]);
+/// The pointer to the XPLM440 function "XPLMInstanceSetPositionDouble" if available
+pXPLMInstanceSetPositionDoubleTy pXPLMInstanceSetPositionDouble = nullptr;
+
+/// Encapsulates calls to XPLMInstanceSetPosition(Double)
+void XPMP2InstanceSetPosition (XPLMInstanceRef hRef,
+                               const XPLMDrawInfoDouble_t* pDrawInfo,
+                               const float data[])
+{
+    // If the modern double-prevision function is available use it
+    if (pXPLMInstanceSetPositionDouble) {
+        pXPLMInstanceSetPositionDouble(hRef, pDrawInfo, data);
+    }
+    // otherwise need to convert to float and use the old function
+    else {
+        XPLMDrawInfo_t drawInfoFloat {
+            sizeof(XPLMDrawInfo_t),
+            float(pDrawInfo->x),
+            float(pDrawInfo->y),
+            float(pDrawInfo->z),
+            float(pDrawInfo->pitch),
+            float(pDrawInfo->heading),
+            float(pDrawInfo->roll),
+        };
+        XPLMInstanceSetPosition(hRef, &drawInfoFloat, data);
+    }
+}
+
 /// @brief The list of dataRefs we support to be read by the CSL Model (for gear, flaps, lights etc.)
 /// @details Can be extended by the user
 static std::vector<const char*> DR_NAMES = {
@@ -602,7 +633,7 @@ void Aircraft::DoMove ()
         if (!listInst.empty() || CreateInstances()) {
             // Move the instances (this is probably the single most important line of code ;-) )
             for (XPLMInstanceRef hInst: listInst)
-                 XPLMInstanceSetPosition(hInst, &drawInfo, v.data());
+                XPMP2InstanceSetPosition(hInst, &drawInfo, v.data());
             // Move/create contrails
             ContrailMove();
             // Update Sound
@@ -650,7 +681,7 @@ void Aircraft::ClampToGround ()
         0                                   // is_wet
     };
     if (XPLMProbeTerrainXYZ(hProbe,
-                            drawInfo.x, drawInfo.y, drawInfo.z,
+                            float(drawInfo.x), float(drawInfo.y), float(drawInfo.z),
                             &infoProbe) == xplm_ProbeHitTerrain)
     {
         // if currently the aircraft would be below ground,
@@ -665,10 +696,11 @@ void Aircraft::ClampToGround ()
 void Aircraft::UpdateDistBearingCamera (const XPLMCameraPosition_t& posCam)
 {
     // distance just by Pythagoras
-    camDist = dist(posCam.x,   posCam.y,   posCam.z,
-                      drawInfo.x, drawInfo.y, drawInfo.z);
+    camDist = dist<float>(posCam.x,   posCam.y,   posCam.z,
+                          float(drawInfo.x), float(drawInfo.y), float(drawInfo.z));
     // Bearing (note: x points east, z points south
-    camBearing = angleLocCoord(posCam.x, posCam.z, drawInfo.x, drawInfo.z);
+    camBearing = angleLocCoord(posCam.x, posCam.z,
+                               float(drawInfo.x), float(drawInfo.z));
 }
 
 /// Internal: Update cartesian velocities (about every second)
@@ -678,9 +710,9 @@ void Aircraft::UpdateVelocities (float d_t)
     if (0.000001f < d_t && d_t < 5.0f)
     {
         // Update velocities based on distance since last check
-        v_x = (drawInfo.x - prev_x) / d_t;
-        v_y = (drawInfo.y - prev_y) / d_t;
-        v_z = (drawInfo.z - prev_z) / d_t;
+        v_x = float(drawInfo.x - prev_x) / d_t;
+        v_y = float(drawInfo.y - prev_y) / d_t;
+        v_z = float(drawInfo.z - prev_z) / d_t;
         
         // based on horizontal velocities calculate a (rough) ground speed
         gs_kn = std::hypot(v_x, v_z) * float(KT_per_M_per_S);
@@ -788,9 +820,9 @@ void Aircraft::SetLocation(double lat, double lon, double alt_f)
                      &x, &y, &z);
     
     // Copy to drawInfo
-    drawInfo.x = float(x);
-    drawInfo.y = float(y) + GetVertOfs();
-    drawInfo.z = float(z);
+    drawInfo.x = x;
+    drawInfo.y = y + double(GetVertOfs());
+    drawInfo.z = z;
 }
 
 
@@ -804,6 +836,20 @@ void Aircraft::GetLocation (double& lat, double& lon, double& alt_ft) const
     XPLMLocalToWorld(drawInfo.x, drawInfo.y, drawInfo.z,
                      &lat, &lon, &alt_ft);
     alt_ft /= M_per_FT;
+}
+
+/// Gets a copy of drawInfo in the old float-styled format
+XPLMDrawInfo_t Aircraft::GetLocationFloat () const
+{
+    return XPLMDrawInfo_t {
+        sizeof(XPLMDrawInfo_t),
+        float(drawInfo.x),
+        float(drawInfo.y),
+        float(drawInfo.z),
+        float(drawInfo.pitch),
+        float(drawInfo.heading),
+        float(drawInfo.roll),
+    };
 }
 
 // Engine rotation angle [degree]
@@ -1088,6 +1134,9 @@ int obj_get_float_array(
 // Initialize the module
 void AcInit ()
 {
+    // Is XPLMInstanceSetPositionDouble available?
+    pXPLMInstanceSetPositionDouble = (pXPLMInstanceSetPositionDoubleTy)XPLMFindSymbol("XPLMInstanceSetPositionDouble");
+    
     // as long as no additional dataRefs are defined we can validate
     // the the internal dataRef definitions match up with the DR_VALS enums:
     if (drStrings.empty()) {

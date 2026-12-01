@@ -162,9 +162,9 @@ void TwoDDrawLabels ()
         
             // Map the 3D coordinates of the aircraft to 2D coordinates of the flat screen
             int x = -1, y = -1;
-            if (!ConvertTo2d(ac.drawInfo.x,
-                             ac.drawInfo.y + vertLabelOfs,  // make the label appear above the plane
-                             ac.drawInfo.z, x, y))
+            if (!ConvertTo2d(float(ac.drawInfo.x),
+                             float(ac.drawInfo.y) + vertLabelOfs,  // make the label appear above the plane
+                             float(ac.drawInfo.z), x, y))
                 continue;                           // label not visible
 
             // Determine text color:

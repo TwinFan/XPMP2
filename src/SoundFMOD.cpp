@@ -365,9 +365,9 @@ void SoundSystemFMOD::SetPosOrientation (uint64_t sndId, const Aircraft& ac, boo
     
     // Aircraft position and velocity
     FMOD_VECTOR fmodPos {                           // Copy of the aircraft's 3D location
-        ac.drawInfo.x,
-        ac.drawInfo.y,
-        ac.drawInfo.z,
+        float(ac.drawInfo.x),
+        float(ac.drawInfo.y),
+        float(ac.drawInfo.z),
     };
     FMOD_VECTOR fmodVel { ac.v_x, ac.v_y, ac.v_z }; // Copy of the aircraft's relative speed
     FMOD_LOG(FMOD_Channel_Set3DAttributes(pChn->pChn, &fmodPos, &fmodVel));

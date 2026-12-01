@@ -49,6 +49,10 @@ int obj_get_float_array(void *               /*refcon*/,
                         float *              ,
                         int                  /*inOffset*/,
                         int                  inCount);
+/// Encapsulates calls to XPLMInstanceSetPosition(Double)
+void XPMP2InstanceSetPosition (XPLMInstanceRef hRef,
+                               const XPLMDrawInfoDouble_t* pDrawInfo,
+                               const float data[]);
 
 /// The one global Contrail object
 XPLMObjectRef ghContrailObj = nullptr;
@@ -174,7 +178,7 @@ void Aircraft::ContrailMove ()
     // In case of an odd number of contrails we need a center object,
     // placed at the plane's location directly
     if (listContrail.size() % 2) {
-        XPLMInstanceSetPosition(*(iterContrObj++), &drawInfo, afDrVal.data());
+        XPMP2InstanceSetPosition(*(iterContrObj++), &drawInfo, afDrVal.data());
     }
     
     // Exit early if done
@@ -185,7 +189,7 @@ void Aircraft::ContrailMove ()
     std::valarray<float> vDisplace = HeadPitch2Vec(GetHeading() + 90.0f, GetPitch());
     vDisplace *= float(contrailDist_m);
     // Positions along the right/left wing
-    XPLMDrawInfo_t RPos = drawInfo, LPos = drawInfo;
+    XPLMDrawInfoDouble_t RPos = drawInfo, LPos = drawInfo;
 
     // All other objects now come in pairs, each `contrailDist_m` distance from before
     while (iterContrObj != listContrail.end()) {
@@ -193,14 +197,14 @@ void Aircraft::ContrailMove ()
         RPos.x += vDisplace[0];
         RPos.y += vDisplace[1];
         RPos.z += vDisplace[2];
-        XPLMInstanceSetPosition(*(iterContrObj++), &RPos, afDrVal.data());
+        XPMP2InstanceSetPosition(*(iterContrObj++), &RPos, afDrVal.data());
 
         // Port
         assert(iterContrObj != listContrail.end());
         LPos.x -= vDisplace[0];
         LPos.y -= vDisplace[1];
         LPos.z -= vDisplace[2];
-        XPLMInstanceSetPosition(*(iterContrObj++), &LPos, afDrVal.data());
+        XPMP2InstanceSetPosition(*(iterContrObj++), &LPos, afDrVal.data());
     }
 }
 

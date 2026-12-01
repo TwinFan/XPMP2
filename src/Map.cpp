@@ -142,7 +142,7 @@ void Aircraft::MapDrawIcon (XPLMMapLayerID inLayer, const float acSize)
                                  MAP_ICON_WIDTH, MAP_ICON_HEIGHT,
                                  mapX, mapY,
                                  xplm_MapOrientation_Map,
-                                 drawInfo.heading,
+                                 float(drawInfo.heading),
                                  acSize);
     }
 }

@@ -181,11 +181,24 @@ struct XPMP2_EXPORT CSLModelInfo_t {
     CSLModelInfo_t(const XPMP2::CSLModel& csl);
 };
 
+/// Defines the XPLMDrawInfoDouble_t that xomes with XPLM420 only for dynamic use of XPLMInstanceSetPositionDouble
+#if !defined(XPLM420)
+/// @brief positioning info for one instanced object
+/// @see X-Plane SDK: XPLMInstance.h
+typedef struct {
+    int     structSize;         ///< Set this to the size of this structure!
+    double  x;                  ///< X location of the object in local coordinates.
+    double  y;                  ///< Y location of the object in local coordinates.
+    double  z;                  ///< Z location of the object in local coordinates.
+    double  pitch;              ///< Pitch in degres to rotate the object, positive is up.
+    double  heading;            ///< Heading in local coordinates to rotate the object, clockwise.
+    double  roll;               ///< Roll to rotate the object.
+} XPLMDrawInfoDouble_t;
+#endif
+
 /// @brief Actual representation of all aircraft in XPMP2.
 /// @note In modern implementations, this class shall be subclassed by your plugin's code.
 class XPMP2_EXPORT Aircraft {
-    
-public:
     
 protected:
     /// @brief A plane is uniquely identified by a 24bit number [0x01..0xFFFFFF]
@@ -206,7 +219,7 @@ public:
     /// @details This is where the plane will be placed in this drawing cycle.\n
     /// @note    When filling `y` directly (instead of using SetLocation()) remember to add
     ///          GetVertOfs() for accurate placement on the ground
-    XPLMDrawInfo_t drawInfo;
+    XPLMDrawInfoDouble_t drawInfo;
     
     /// Cartesian velocity in m/s per axis, updated at least once per second
     float               v_x = 0.0f, v_y = 0.0f, v_z = 0.0f;
@@ -296,7 +309,7 @@ protected:
     bool                bGndVehicle = false;///< Is ground vehicle? (cached for performance reasons)
     
     // this is data from about a second ago to calculate cartesian velocities
-    float               prev_x = 0.0f, prev_y = 0.0f, prev_z = 0.0f;
+    double              prev_x = 0.0f, prev_y = 0.0f, prev_z = 0.0f;
     float               prev_ts = 0.0f;     ///< last update of `prev_x/y/z` in seconds CPU time since plugin start
     float               gs_kn = 0.0f;       /// ground speed in [kn] based on above v_x/z
     
@@ -552,15 +565,17 @@ public:
     void GetLocation (double& lat, double& lon, double& alt_ft) const;
     
     /// Sets location in local world coordinates
-    void SetLocalLoc (float _x, float _y, float _z) { drawInfo.x = _x; drawInfo.y = _y; drawInfo.z = _z; }
+    void SetLocalLoc (double _x, double _y, double _z) { drawInfo.x = _x; drawInfo.y = _y; drawInfo.z = _z; }
     /// Gets all location info (including local coordinates)
-    const XPLMDrawInfo_t& GetLocation () const { return drawInfo; }
+    const XPLMDrawInfoDouble_t& GetLocation () const { return drawInfo; }
+    /// Gets a copy of drawInfo in the old float-styled format
+    XPLMDrawInfo_t GetLocationFloat () const;
 
-    float GetPitch () const              { return drawInfo.pitch; }                     ///< pitch [degree]
+    float GetPitch () const              { return float(drawInfo.pitch); }              ///< pitch [degree]
     void  SetPitch (float _deg)          { drawInfo.pitch = _deg; }                     ///< pitch [degree]
-    float GetHeading () const            { return drawInfo.heading; }                   ///< heading [degree]
+    float GetHeading () const            { return float(drawInfo.heading); }            ///< heading [degree]
     void  SetHeading (float _deg)        { drawInfo.heading = _deg; }                   ///< heading [degree]
-    float GetRoll () const               { return drawInfo.roll; }                      ///< roll [degree]
+    float GetRoll () const               { return float(drawInfo.roll); }               ///< roll [degree]
     void  SetRoll (float _deg)           { drawInfo.roll = _deg; }                      ///< roll [degree]
 
     float GetGS_kn() const               { return gs_kn; }                              ///< Rough estimate of a ground speed based on `v_x/z`

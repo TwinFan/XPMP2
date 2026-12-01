@@ -110,7 +110,7 @@ RmtAcCacheTy::RmtAcCacheTy (const Aircraft& ac,
                             double _lat, double _lon, double _alt_ft) :
 fullUpdGrp(++gNxtFullUpdGrpToAssign), ts(gNow),
 lat(_lat), lon(_lon), alt_ft(_alt_ft),
-drawInfo(ac.drawInfo), v(ac.v),
+v(ac.v),
 bValid(ac.IsValid()), bVisible(ac.IsVisible()), bRender(ac.IsRendered()),
 pCSLMdl(ac.GetModel())
 {
@@ -127,7 +127,6 @@ void RmtAcCacheTy::UpdateFrom (const Aircraft& ac,
     lat = _lat;
     lon = _lon;
     alt_ft = _alt_ft;
-    drawInfo = ac.drawInfo;
     v = ac.v;
     bValid      = ac.IsValid();
     bVisible    = ac.IsVisible();
@@ -207,9 +206,9 @@ void RemoteAcDetailTy::CopyFrom (const Aircraft& _ac,
     alt_ft = _alt_ft;
 
     // Attitude: Copy from drawInfo, but converted to smaller 16 bit types
-    SetPitch    (_ac.drawInfo.pitch);
-    SetHeading  (_ac.drawInfo.heading);
-    SetRoll     (_ac.drawInfo.roll);
+    SetPitch    (float(_ac.drawInfo.pitch));
+    SetHeading  (float(_ac.drawInfo.heading));
+    SetRoll     (float(_ac.drawInfo.roll));
 
     aiPrio      = std::int16_t(_ac.aiPrio);
     dTime       = _dTime;

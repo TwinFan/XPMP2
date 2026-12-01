@@ -260,13 +260,13 @@ size_t AIUpdateMultiplayerDataRefs()
             const multiDataRefsTy& mdr = gMultiRef.at(slot);
 
             // This plane's position
-            XPLMSetDataf(mdr.X, ac.drawInfo.x);
-            XPLMSetDataf(mdr.Y, ac.drawInfo.y - ac.GetVertOfs());  // align with original altitude
-            XPLMSetDataf(mdr.Z, ac.drawInfo.z);
+            XPLMSetDatad(mdr.X, ac.drawInfo.x);
+            XPLMSetDatad(mdr.Y, ac.drawInfo.y - ac.GetVertOfs());  // align with original altitude
+            XPLMSetDatad(mdr.Z, ac.drawInfo.z);
             // attitude
-            XPLMSetDataf(mdr.pitch,   ac.drawInfo.pitch);
-            XPLMSetDataf(mdr.roll,    ac.drawInfo.roll);
-            XPLMSetDataf(mdr.heading, ac.drawInfo.heading);
+            XPLMSetDatad(mdr.pitch,   ac.drawInfo.pitch);
+            XPLMSetDatad(mdr.roll,    ac.drawInfo.roll);
+            XPLMSetDatad(mdr.heading, ac.drawInfo.heading);
             // configuration
             std::array<float,10> arrGear;               // gear ratio for any possible gear...10 are defined by X-Plane!
             arrGear.fill(ac.v[V_CONTROLS_GEAR_RATIO]);
@@ -339,8 +339,8 @@ size_t AIUpdateTCASTargets ()
     static std::vector<int>   vModeS;      
     static std::vector<int>   vModeC;      
     static std::vector<int>   vSsrMode;
-    static std::vector<float> vX;
-    static std::vector<float> vY;          
+    static std::vector<float> vX;           // remains 'float' as there is no XPLMSetDatavd function to set double array data
+    static std::vector<float> vY;
     static std::vector<float> vZ;          
     static std::vector<float> vHeading;
     static std::vector<float> vPitch;      
@@ -412,15 +412,15 @@ size_t AIUpdateTCASTargets ()
             vSsrMode.at(idx)        = int(ac.acRadar.mode);
             
             // This plane's position
-            vX.at(idx)              = ac.drawInfo.x;
-            vY.at(idx)              = ac.drawInfo.y - ac.GetVertOfs();  // align with original altitude
-            vZ.at(idx)              = ac.drawInfo.z;
+            vX.at(idx)              = float(ac.drawInfo.x);
+            vY.at(idx)              = float(ac.drawInfo.y) - ac.GetVertOfs();  // align with original altitude
+            vZ.at(idx)              = float(ac.drawInfo.z);
             vGrnd.at(idx)           = ac.IsOnGrnd();
             
             // attitude
-            vPitch.at(idx)          = ac.drawInfo.pitch;
-            vRoll.at(idx)           = ac.drawInfo.roll;
-            vHeading.at(idx)        = ac.drawInfo.heading;
+            vPitch.at(idx)          = float(ac.drawInfo.pitch);
+            vRoll.at(idx)           = float(ac.drawInfo.roll);
+            vHeading.at(idx)        = float(ac.drawInfo.heading);
             
             // configuration
             vGear.at(idx)           = ac.v[V_CONTROLS_GEAR_RATIO];

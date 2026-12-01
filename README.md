@@ -18,16 +18,18 @@ when the drawing mechanisms used by the original library no longer work.
 
 At the same time, using instancing marks basically all parts of the original rendering code
 of the library outdated...it is basically replaced by one line of code calling
-`XPLMInstanceSetPosition`.
+[`XPLMInstanceSetPosition`](https://developer.x-plane.com/sdk/XPLMInstance/#XPLMInstanceSetPosition)
+(or [`XPLMInstanceSetPositionDouble`](https://developer.x-plane.com/sdk/XPLMInstance/#XPLMInstanceSetPositionDouble)
+since XPLM420).
 
 Concepts like the syntax of the `xsb_aircraft.txt` file or certainly the idea of an
-multi-pass matching to find a good model are retained, though re-implemented.
+multi-pass matching to find a good model are retained, though re-implemented and since enhanced.
 
 XPMP2 does no longer call any OpenGL function and hence does not require
-to be linked to an OpenGL library. The included XPMP2 Remote Client and
-XPMP2-Sample applications do not link to OpenGL.
+to be linked to an OpenGL library. The XPMP2 Remote Client,
+XPMP2-Sample, or LiveTraffic plugins do not link to OpenGL at all.
 
-Despite its new approach, XPMP2 shall be your **drop-in replacement for libxplanemp**:
+Despite its new approach, XPMP2 was designed as a **drop-in replacement for libxplanemp**:
 The original header files are still provided with the same name.
 All original public functions are still there.
 The original [XPCAircraft class](https://twinfan.github.io/XPMP2/html/classXPCAircraft.html)
@@ -43,7 +45,7 @@ here on GitHub.
 
 ## Status ##
 
-Available, and should be rather reliable now. No (major) bugs are known.
+Available and (as of 2026) maintained. No (major) bugs known, check out issues on Github.
 Future development can certainly extend functionality while trying hard
 to stay backward compatible.
 

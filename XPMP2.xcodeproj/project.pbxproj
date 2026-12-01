@@ -451,6 +451,7 @@
 					"XPLM210=1",
 					"XPLM300=1",
 					"XPLM301=1",
+					"XPLM302=1",
 					"XPLM303=1",
 					"XPLM400=1",
 					"XPMP2_VER_MAJOR=${XPMP2_VER_MAJOR}",
@@ -489,7 +490,7 @@
 					lib/fmod/inc,
 				);
 				XPMP2_VER_MAJOR = 3;
-				XPMP2_VER_MINOR = 7;
+				XPMP2_VER_MINOR = 8;
 				XPMP2_VER_PATCH = 0;
 				XPSDK_ROOT = lib/SDK;
 			};
@@ -558,6 +559,7 @@
 					"XPLM210=1",
 					"XPLM300=1",
 					"XPLM301=1",
+					"XPLM302=1",
 					"XPLM303=1",
 					"XPLM400=1",
 					"XPMP2_VER_MAJOR=${XPMP2_VER_MAJOR}",
@@ -595,7 +597,7 @@
 					lib/fmod/inc,
 				);
 				XPMP2_VER_MAJOR = 3;
-				XPMP2_VER_MINOR = 7;
+				XPMP2_VER_MINOR = 8;
 				XPMP2_VER_PATCH = 0;
 				XPSDK_ROOT = lib/SDK;
 			};

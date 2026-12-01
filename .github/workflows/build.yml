@@ -24,6 +24,8 @@ jobs:
     steps:
     - name: Checkout Code
       uses: actions/checkout@v5       # must checkout before we can use our own actions
+      with:
+        submodules: 'recursive'
     - name: Build
       uses: ./.github/actions/build-lin
       id: build
@@ -46,10 +48,12 @@ jobs:
   #####################################
   # MacOS with CMake/clang and sign/notarize in self-written script
   build-mac:
-    runs-on: macos-14
+    runs-on: macos-26
     steps:
     - name: Checkout Code
       uses: actions/checkout@v5       # must checkout before we can use our own actions
+      with:
+        submodules: 'recursive'
     - name: Build
       uses: ./.github/actions/build-mac
       id: build
@@ -75,6 +79,8 @@ jobs:
     steps:
     - name: Checkout Code
       uses: actions/checkout@v5       # must checkout before we can use our own actions
+      with:
+        submodules: 'recursive'
     - name: Build
       uses: ./.github/actions/build-win
       id: build
@@ -103,6 +109,8 @@ jobs:
     steps:
     - name: Checkout Code
       uses: actions/checkout@v5       # must checkout before we can use our own actions
+      with:
+        submodules: 'recursive'
     - name: Build
       uses: ./.github/actions/build-win
       id: build
@@ -129,6 +137,8 @@ jobs:
     steps:
     - name: Checkout Code
       uses: actions/checkout@v5       # must checkout before we can use our own actions
+      with:
+        submodules: 'recursive'
     - name: Build
       uses: ./.github/actions/build-win
       id: build

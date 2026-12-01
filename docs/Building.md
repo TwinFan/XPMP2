@@ -19,21 +19,24 @@ git clone --recurse-submodules https://github.com/TwinFan/XPMP2-Sample
 Both repositories share many similarities when it comes to building.
 There are four options to build from sources:
 
-Options            | Windows            | MacOS (universal)   | Linux
--------------------|--------------------|---------------------|-------------------
-**CMake**          | VS 2022 / `NMAKE`  | XCode 12 / `ninja`  | Focal and Bionic / `ninja`
-**Github Actions** | Visual Studio 2022 | XCode 12            | Focal
-**IDE**            | Visual Studio 2022 | XCode 12            | -
-**Docker**         | Mingw64            | clang, SDK 12       | Focal and Bionic
+Options                     | Windows            | MacOS (universal)   | Linux
+----------------------------|--------------------|---------------------|-------------------
+**CMake**                   | VS 2022 / `NMAKE`  | XCode 26 / `ninja`  | ubuntu-22.04 / `ninja`
+**Github Actions**          | Visual Studio 2022 | XCode 26 / `ninja`  | ubuntu-22.04
+**IDE**                     | Visual Studio 2022 | XCode 26            | -
+**Docker** (unmaintained)   | Mingw64            | clang, SDK 12       | Focal and Bionic
 
 ## Including XPMP2 directly in GitHub project and CMake builds
 
 You can avoid separate builds and instead include `XPMP2` directly into your project.
 Recommended steps are:
 
-1. Include XPMP2 as a Github Submodule into your Github project, using something like
+1. Include XPMP2 as a Github Submodule into your Github project and initialize it _recusrively_
+   (it in turn includes the SDK as submodule), using something like
     ```bash
     git submodule add --name XPMP2 'https://github.com/TwinFan/XPMP2' lib/XPMP2
+    cd lib/XPMP2
+    git submodule update --init --recursive
     ```
     To update your local version with changes from the XPMP2 repository run something like
     ```bash
@@ -182,7 +185,14 @@ structure.
 ## Using Gitub Actions
 
 The GitHub workflow `.github/workflows/build.yml` builds the plugin in GitHubs CD/CI environment.
-`build.yml` calls a number of custom composite actions available in `.github/actions`,
+`build.yml` checks out XPMP2 _recursively_ using
+```yaml
+    - name: Checkout Code
+      uses: actions/checkout@v5       # must checkout before we can use our own actions
+      with:
+        submodules: 'recursive'
+```
+and then calls a number of custom composite actions available in `.github/actions`,
 each coming with its own `README.md`.
 
 The workflow builds Linux, MacOS, and Windows plugin binaries and provides them as artifacts,

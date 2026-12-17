@@ -139,7 +139,7 @@ endif()
 # C++ Standard required
 ################################################################################
 
-set_property(TARGET XPMP2 PROPERTY CXX_STANDARD 17)
+set_property(TARGET XPMP2 PROPERTY CXX_STANDARD 20)
 
 ################################################################################
 # Compile Options

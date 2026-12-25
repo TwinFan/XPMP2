@@ -765,9 +765,12 @@ float GetMiscNetwTime()
 std::string GetMiscNetwTimeStr (float _time)
 {
     char aszTimeStr[20];
-    if (std::isnan(_time))
+    if (std::isnan(_time)) {
         _time = GetMiscNetwTime();
-    
+        if (std::isnan(_time))              // During startup we might not have gotten a time yet
+            _time = 0.0f;
+    }
+
     const unsigned runH = unsigned(_time / 3600.0f);
     _time -= float(runH) * 3600.0f;
     const unsigned runM = unsigned(_time / 60.0f);

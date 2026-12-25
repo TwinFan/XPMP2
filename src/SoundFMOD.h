@@ -63,12 +63,16 @@ class SoundSystemFMOD : public SoundSystem {
 protected:
     static SoundSystemFMOD* me;                         ///< static pointer to myself
     FMOD_SYSTEM*            pFmodSystem = nullptr;      ///< FMOD system
+    bool                    bAttachedToXp = false;      ///< Are we attached to XP's FMOD system? Means: We don't own `*pFmodSystem`!
     unsigned int            fmodVer = 0;                ///< FMOD version
     FMOD_CHANNELGROUP*      pChnGrp = nullptr;          ///< Our channel group that we place everything under
     bool                    bLowPass = false;           ///< Low Pass filter currently active?
 public:
-    /// Construtor, throws exception if FMOD sound system cannot be initialized
-    SoundSystemFMOD();
+    /// @brief Construtor, throws exception if FMOD sound system cannot be initialized
+    /// @details There are two ways: Attach to XP's existing FMOD instance,
+    ///          which is the preferred way.
+    /// @param bForceOwnInstance Don't try XP, only go down creating our own instance
+    SoundSystemFMOD (bool bForceOwnInstance);
     /// Destructor
     ~SoundSystemFMOD() override;
     
@@ -92,8 +96,6 @@ public:
 
     /// Play a new sound, returns an id for that sound
     uint64_t Play (const std::string& sndName, float vol, const Aircraft& ac) override;
-    /// Unpause a sound, which got started in a paused state to avoid crackling
-    void Unpause (uint64_t sndId) override;
     /// Stop the sound
     void Stop (uint64_t sndId) override;
     /// Update sound's position and orientation

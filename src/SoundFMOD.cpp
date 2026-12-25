@@ -115,8 +115,45 @@ SoundSystemFMOD* SoundFMOD::GetFmodSys() const
 SoundSystemFMOD* SoundSystemFMOD::me = nullptr;
 
 // Construtor, throws exception if XP sound system unavailable (prior to XP12.04)
-SoundSystemFMOD::SoundSystemFMOD()
+SoundSystemFMOD::SoundSystemFMOD (bool bForceOwnInstance)
 {
+    // Set pointer to myself
+    me = this;
+    
+    // Enable FMOD logging
+    if (glob.logLvl == logDEBUG)
+        SoundLogEnable(true);
+    
+    //
+    // *** Try attaching to X-Plane's FMOD
+    //
+    
+    // `while` loop eases breaking out of it, avoiding deeply nested `if`s
+    while (!bForceOwnInstance) {
+        // In SDK400, this is defined in XPLMSound.h, load dynamically to stay comptaible with earlier versions
+        typedef XPLM_API FMOD_CHANNELGROUP* (f_XPLMGetFMODChannelGroup)(XPLMAudioBus audioType);
+        f_XPLMGetFMODChannelGroup* pXPLMGetFMODChannelGroup = (f_XPLMGetFMODChannelGroup*)XPLMFindSymbol("XPLMGetFMODChannelGroup");
+        if (!pXPLMGetFMODChannelGroup) break;
+        
+        // Get the channel group that we add our sounds to
+        pChnGrp = pXPLMGetFMODChannelGroup(xplm_AudioExteriorEnvironment);
+        if (!pChnGrp) { LOG_MSG(logERR, "Did not get FMOD Channel Group for Environment sounds"); break; }
+
+        // From there, get the Core system Link
+        FMOD_TEST(FMOD_ChannelGroup_GetSystemObject(pChnGrp, &pFmodSystem));
+
+        bAttachedToXp = true;
+        FMOD_TEST(FMOD_System_GetVersion(pFmodSystem, &fmodVer));
+        LOG_MSG(logINFO, "Attached to X-Plane's FMOD instance, version %u.%02u.%02u",
+                fmodVer >> 16, (fmodVer & 0x0000ff00) >> 8,
+                fmodVer & 0x000000ff);
+        return;
+    }
+    
+    //
+    // *** Own FMOD Instance
+    //
+    
     /// FMOD 1.08.30 version of FMOD_ADVANCEDSETTINGS
     struct FMOD_10830_ADVANCEDSETTINGS
     {
@@ -149,19 +186,12 @@ SoundSystemFMOD::SoundSystemFMOD()
         unsigned int        randomSeed;                 /* [r/w] Optional. Specify 0 to ignore. Seed value that FMOD will use to initialize its internal random number generators. */
     };
     
-    // Set pointer to myself
-    me = this;
-    
-    // Enable FMOD logging
-    if (glob.logLvl == logDEBUG)
-        SoundLogEnable(true);
-    
     // Create FMOD system and first of all determine its version,
     // which depends a bit if run under XP11 or XP12 and the OS we are on.
     // There are subtle difference in settings.
     FMOD_TEST(FMOD_System_Create(&pFmodSystem, FMOD_VERSION));
     FMOD_TEST(FMOD_System_GetVersion(pFmodSystem, &fmodVer));
-    LOG_MSG(logINFO, "Initializing FMOD version %u.%u.%u",
+    LOG_MSG(logINFO, "Initializing FMOD version %u.%02u.%02u",
             fmodVer >> 16, (fmodVer & 0x0000ff00) >> 8,
             fmodVer & 0x000000ff);
     FMOD_TEST(FMOD_System_Init(pFmodSystem, FMOD_NUM_VIRT_CHANNELS,
@@ -183,7 +213,7 @@ SoundSystemFMOD::SoundSystemFMOD()
 // Destructor releases the FMOD sound system
 SoundSystemFMOD::~SoundSystemFMOD()
 {
-    if (pFmodSystem)
+    if (!bAttachedToXp && pFmodSystem)
         FMOD_System_Release(pFmodSystem);
     SoundLogEnable(false);                  // Disable FMOD logging
     me = nullptr;
@@ -310,11 +340,15 @@ uint64_t SoundSystemFMOD::Play (const std::string& sndName, float vol, const Air
                                                     pSndFmod->coneOutVol));
         }
         SetPosOrientation(sndId, ac, true);
+        FMOD_LOG(FMOD_Channel_SetVolumeRamp(pFmodChn, true));
         FMOD_LOG(FMOD_Channel_SetVolume(pFmodChn, vol));
         FMOD_LOG(FMOD_Channel_SetMute(pFmodChn, ac.SoundIsMuted()));
         if (bLowPass) {
             FMOD_LOG(FMOD_Channel_SetLowPassGain(pFmodChn, FMOD_LOW_PASS_GAIN));
         }
+        
+        // Unpause
+        FMOD_LOG(FMOD_Channel_SetPaused(pFmodChn, false));
         
         // Success
         return sndId;
@@ -330,17 +364,6 @@ uint64_t SoundSystemFMOD::Play (const std::string& sndName, float vol, const Air
         RemoveChn(sndId);
     
     return 0;
-}
-
-// Unpause a sound, which got started in a paused state to avoid crackling
-void SoundSystemFMOD::Unpause (uint64_t sndId)
-{
-    SoundChannel* pChn = GetChn(sndId);
-    if (!pChn || !pChn->pChn) return;
-    
-    if (pChn->ShallUnpause()) {
-        FMOD_LOG(FMOD_Channel_SetPaused(pChn->pChn, false));
-    }
 }
 
 // Stop the sound
@@ -391,8 +414,10 @@ void SoundSystemFMOD::SetVolume (uint64_t sndId, float vol)
     SoundChannel* pChn = GetChn(sndId);
     if (!pChn || !pChn->pChn) return;
     
-    pChn->vol = vol;                        // Save its volume
-    FMOD_LOG(FMOD_Channel_SetVolume(pChn->pChn, vol));
+    if (std::fabs(pChn->vol - vol) > 0.01) {
+        pChn->vol = vol;                        // Save its volume and set it
+        FMOD_LOG(FMOD_Channel_SetVolume(pChn->pChn, vol));
+    }
 }
 
 // Mute the sound (temporarily)

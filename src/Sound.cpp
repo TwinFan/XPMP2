@@ -480,7 +480,7 @@ uint64_t SoundSystemXP::Play (const std::string& sndName, float vol, const Aircr
         std::tie(sndId, pChn) = AddChn(pSndWav, vol);
         if (!pChn) throw std::runtime_error("pChn is NULL");
         
-        // Actually play the sound
+        // Actually play the sound (X-Plane starts un-paused causing crackling!)
         pChn->pChn = gpXPLMPlayPCMOnBus(pSndWav->pBuf, pSndWav->bufferSize,
                                         FMOD_SOUND_FORMAT_PCM16,
                                         pSndWav->freqHz, pSndWav->numChannels,
@@ -488,12 +488,6 @@ uint64_t SoundSystemXP::Play (const std::string& sndName, float vol, const Aircr
                                         xplm_AudioExteriorEnvironment,
                                         PlayCallback, (void*)sndId);
         if (!pChn->pChn) throw std::runtime_error("XPLMPlayPCMOnBus return NULL");
-#if INCLUDE_FMOD_SOUND + 0 >= 1
-        // if we have FMOD available then start in a paused state to avoid crackling
-        FMOD_LOG(FMOD_Channel_SetPaused(pChn->pChn, true));
-#else
-        pChn->nPauseCountdown = 0;
-#endif
 
         // Set a few more parameters to the sound
         FMOD_LOG(gpXPLMSetAudioFadeDistance(pChn->pChn, (float)ac.sndMinDist, FMOD_3D_MAX_DIST));
@@ -539,20 +533,13 @@ void SoundSystemXP::PlayCallback (void*         inRefcon,
     me->RemoveChn(sndId);
 }
 
+/*
 // Unpause a sound, which got started in a paused state to avoid crackling
 /// @note Only available if built with FMOD library
 void SoundSystemXP::Unpause ([[maybe_unused]] uint64_t sndId)
 {
-#if INCLUDE_FMOD_SOUND + 0 >= 1
-    SoundChannel* pChn = GetChn(sndId);
-    if (!pChn || !pChn->pChn) return;
-
-    if (pChn->ShallUnpause()) {
-        FMOD_LOG(FMOD_Channel_SetPaused(pChn->pChn, false));
-    }
-#endif
 }
-    
+*/
 
 // Stop the sound
 void SoundSystemXP::Stop (uint64_t sndId)
@@ -627,8 +614,10 @@ void SoundSystemXP::SetVolume (uint64_t sndId, float vol)
     SoundChannel* pChn = GetChn(sndId);
     if (!gpXPLMSetAudioVolume || !pChn || !pChn->pChn) return;
     
-    pChn->vol = vol;                        // Save its volume
-    ChnSetVol(*pChn);                       // Set the channel's volume
+    if (std::fabs(pChn->vol - vol) > 0.01) {
+        pChn->vol = vol;                        // Save its volume
+        ChnSetVol(*pChn);                       // Set the channel's volume
+    }
 }
 
 // Mute the sound (temporarily)
@@ -909,14 +898,13 @@ void Aircraft::SoundUpdate ()
                 // Looping sound: Should there be sound?
                 if (fVal > def.valMin) {
                     // Set volume based on val (between min and max)
-                    float vol = std::clamp<float>((fVal - def.valMin) / (def.valMax - def.valMin), 0.0f, 1.0f);
+                    const float vol = std::clamp<float>((fVal - def.valMin) / (def.valMax - def.valMin), 0.0f, 1.0f);
                     // If there hasn't been a sound triggered do so now
                     if (!sndCh.chnId) {
                         // Get Sound's name and volume adjustment
                         const std::string sndName = SoundGetName(eSndEvent, sndCh.volAdj);
                         if (!sndName.empty()) {
-                            vol *= sndCh.volAdj;
-                            sndCh.chnId = SoundPlay(sndName, vol);
+                            sndCh.chnId = SoundPlay(sndName, vol * sndCh.volAdj);
                         }
                     } else {
                         // Update the volume as it can change any time
@@ -980,7 +968,7 @@ void Aircraft::SoundUpdate ()
         // Still valid?
         const uint64_t sndId = *iter;
         if (gpSndSys->IsValid(sndId)) {
-            gpSndSys->Unpause(sndId);
+//            gpSndSys->Unpause(sndId);
             gpSndSys->SetPosOrientation(sndId, *this, bDoExpensiveComp);
             iter++;
         } else {
@@ -1021,18 +1009,9 @@ void SoundInit ()
     glob.bSoundAvail = false;
     
 #if INCLUDE_FMOD_SOUND + 0 >= 1
-    // Try the XP12 system first, if not ruled out by configuration
-    if (!glob.bSoundForceFmodInstance) try {
-        gpSndSys = new SoundSystemXP();
-    }
-    catch (const std::runtime_error& e) {
-        LOG_MSG(logDEBUG, "Could not attach to the XP sound system: %s", e.what());
-    }
-    catch (...) {}
-
-    // Otherwise create an FMOD instance
-    if (!gpSndSys) try {
-        gpSndSys = new SoundSystemFMOD();
+    // Create an FMOD instance, which itself will first try to get the XP FMOD instance
+    try {
+        gpSndSys = new SoundSystemFMOD(glob.bSoundForceFmodInstance);
     }
     FMOD_CATCH
     catch (const std::runtime_error& e) {

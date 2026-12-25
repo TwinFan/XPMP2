@@ -30,18 +30,28 @@ These are rather common `WAV` formats, though. They are sufficient
 to read X-Plane-provided files from `X-Plane/Resources/sounds` for the
 standard sounds XPMP2 supports immediately.
 
+### Crackling
+
+Despite many efforts, crackling couldn't be avoided when sounds start playing.
+Seems like X-Plane's `XPLMPlayPCMOnBus` starts a sound un-paused.
+Even with volume set to zero immediately, crackling can't be avoided.
+
 ## Sound Support by FMOD
 
 Alternatively, XPMP2 also supports being linked with the FMOD library directly,
-this way making sound possible also under XP11. Even in XP12, usage
-of its own FMOD instance can be forced via
-configuration key `XPMP_CFG_ITM_FMOD_INSTANCE`.
+this way making sound possible also under XP11.
 
-if built with FMOD library support, then
+Even in XP12, direct usage of FMOD is beneficial, avoids using the simplified XPLM interface
+and hence is able to start sounds without crackling.
+XPMP2 will attempt to get X-Plane's FMOD instance and use that directly.
+Creation of a separate FMOD instance can still be forced via
+configuration key `XPMP_CFG_ITM_FMOD_INSTANCE`, though I'm not aware of a situation
+any longer in which that would be beneficial.
+
+If built with FMOD library support, then
 XPMP2's Audio Engine is FMOD Core API by Firelight Technologies Pty Ltd.
 
-This way, XPMP2 creates its own fully indepent instance of the FMOD system.
-This also means that XPMP2 has to provide FMOD with all spacial information
+XPMP2 provides FMOD with all spacial information
 for each aircraft's sound to create a proper 3D sound illusion
 relative to the user's current camera position.
 
@@ -168,13 +178,13 @@ XPMP2 distinguishes 5 sound types, see `XPMP2::Aircraft::SoundEventsTy`,
 and plays sounds that are included in any X-Plane installation's
 `Resources/sounds` folders based on the level of certain dataRefs:
 
-Event | dataRef | Sound
--------|------|-----------
-Engine | Thrust Ratio | Depends on aircraft type, volume changes with Thrust
+Event   | dataRef              | Sound
+--------|----------------------|---------------------------------------------------
+Engine  | Thrust Ratio         | Depends on aircraft type, volume changes with Thrust
 Reverse | Thrust Reverse Ratio | `XP_SOUND_REVERSE_THRUST`, volume changes with Thrust Reverse
-Tire | Tire Rotation RPM | `XP_SOUND_ROLL_RUNWAY`, volume changes with RPM
-Gear | Gear Ratio | `XP_SOUND_GEAR` upon a change to the Gear Ratio
-Flaps | Flap Ratio | `XP_SOUND_FLAP` once upon a change to the Flap Ratio
+Tire    | Tire Rotation RPM    | `XP_SOUND_ROLL_RUNWAY`, volume changes with RPM
+Gear    | Gear Ratio           | `XP_SOUND_GEAR` upon a change to the Gear Ratio
+Flaps   | Flap Ratio           | `XP_SOUND_FLAP` once upon a change to the Flap Ratio
 
 The engine sounds depend on the aircraft type, more specifically on the
 [ICAO aircraft type designators](https://www.icao.int/publications/doc8643/pages/search.aspx)

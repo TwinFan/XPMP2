@@ -190,7 +190,7 @@ struct XPMP2_EXPORT XPMPPlaneSurfaces_t {
 
 
 /// @brief These enumerations define the way the transponder of a given plane is operating.
-/// @note XPMP2 considers plane for TCAS display if `"mode > xpmpTransponderMode_Standby".
+/// @note XPMP2 considers plane for TCAS display if `"mode > xpmpTransponderMode_Standby"`.
 ///       The actual value is forwarded to X-Plane as SSR Mode,
 ///       which influence the way the aircraft shows up in TCAS display (XP >= 12.4.0);
 ///       values defined by dataRef `sim/cockpit2/tcas/targets/ssr_mode`:
@@ -579,7 +579,7 @@ XPMP2_EXPORT int XPMPGetNumberOfInstalledModels();
 ///       return type. This is rather unsafe. XPMP2's internal maps and buffers
 ///       may change if more models are loaded, hence pointers may become invalid.
 ///       Don't rely on these pointers staying valid over an extended period of time.
-/// @param inIndex Number between `0` and `XPMPGetNumberOfInstalledModels()-1
+/// @param inIndex Number between `0` and `XPMPGetNumberOfInstalledModels()-1`
 /// @param[out] outModelName Receives pointer to model name (id). Optional, can be nullptr.
 /// @param[out] outIcao Receives pointer to ICAO aircraft type designator. Optional, can be `nullptr`.
 /// @param[out] outAirline Receives pointer to ICAO airline code. Optional, can be `nullptr`.
@@ -590,7 +590,7 @@ XPMP2_EXPORT void XPMPGetModelInfo(int inIndex, const char **outModelName, const
 /// @brief Fetch information about a CSL model identified by an index
 /// @note Index numbers may change if more models are loaded, don't rely on them.
 ///       Model name is unique.
-/// @param inIndex Number between `0` and `XPMPGetNumberOfInstalledModels()-1
+/// @param inIndex Number between `0` and `XPMPGetNumberOfInstalledModels()-1`
 /// @param[out] outModelName Receives model name (id)
 /// @param[out] outIcao Receives ICAO aircraft designator
 /// @param[out] outAirline Receives ICAO airline code

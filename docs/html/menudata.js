@@ -85,7 +85,14 @@ var menudata={children:[
 {text:"s",url:"namespacemembers_vars.html#index_s"},
 {text:"v",url:"namespacemembers_vars.html#index_v"},
 {text:"x",url:"namespacemembers_vars.html#index_x"}]},
-{text:"Typedefs",url:"namespacemembers_type.html"},
+{text:"Typedefs",url:"namespacemembers_type.html",children:[
+{text:"f",url:"namespacemembers_type.html#index_f"},
+{text:"l",url:"namespacemembers_type.html#index_l"},
+{text:"m",url:"namespacemembers_type.html#index_m"},
+{text:"p",url:"namespacemembers_type.html#index_p"},
+{text:"q",url:"namespacemembers_type.html#index_q"},
+{text:"r",url:"namespacemembers_type.html#index_r"},
+{text:"s",url:"namespacemembers_type.html#index_s"}]},
 {text:"Enumerations",url:"namespacemembers_enum.html"},
 {text:"Enumerator",url:"namespacemembers_eval.html",children:[
 {text:"l",url:"namespacemembers_eval.html#index_l"},
@@ -187,8 +194,6 @@ var menudata={children:[
 {text:"i",url:"globals_i.html#index_i"},
 {text:"l",url:"globals_l.html#index_l"},
 {text:"m",url:"globals_m.html#index_m"},
-{text:"n",url:"globals_n.html#index_n"},
-{text:"o",url:"globals_o.html#index_o"},
 {text:"p",url:"globals_p.html#index_p"},
 {text:"s",url:"globals_s.html#index_s"},
 {text:"t",url:"globals_t.html#index_t"},
@@ -196,7 +201,6 @@ var menudata={children:[
 {text:"w",url:"globals_w.html#index_w"},
 {text:"x",url:"globals_x.html#index_x"}]},
 {text:"Functions",url:"globals_func.html",children:[
-{text:"n",url:"globals_func.html#index_n"},
 {text:"x",url:"globals_func.html#index_x"}]},
 {text:"Variables",url:"globals_vars.html"},
 {text:"Typedefs",url:"globals_type.html"},

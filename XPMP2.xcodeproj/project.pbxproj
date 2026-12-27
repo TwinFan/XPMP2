@@ -490,7 +490,7 @@
 				);
 				XPMP2_VER_MAJOR = 3;
 				XPMP2_VER_MINOR = 8;
-				XPMP2_VER_PATCH = 0;
+				XPMP2_VER_PATCH = 1;
 				XPSDK_ROOT = lib/SDK;
 			};
 			name = Debug;
@@ -596,7 +596,7 @@
 				);
 				XPMP2_VER_MAJOR = 3;
 				XPMP2_VER_MINOR = 8;
-				XPMP2_VER_PATCH = 0;
+				XPMP2_VER_PATCH = 1;
 				XPSDK_ROOT = lib/SDK;
 			};
 			name = Release;

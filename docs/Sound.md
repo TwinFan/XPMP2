@@ -55,6 +55,20 @@ XPMP2 provides FMOD with all spacial information
 for each aircraft's sound to create a proper 3D sound illusion
 relative to the user's current camera position.
 
+### Delayed Initialization
+
+To be able to use X-Plane's FMOD instance directly,
+initialization of the Sound module has been delayed
+to the point in time the first aircraft is created.
+The reason is that [XPLMGetFMODChannelGroup](https://developer.x-plane.com/sdk/XPLMSound/#XPLMGetFMODChannelGroup) still returns NULL
+during XPluginStart/Enable.
+
+If you call `XPMPSoundEnable` yourself too early it might fail.
+Call `XPMPSoundEnable` with the first flight loop callback earliest.
+Or not at all and instead rely on config option `XPMP_CFG_ITM_ACTIVATE_SOUND`
+(active by default) so that XPMP2 takes over initialization
+upon first aircraft creation automatically.
+
 ### Register with FMOD and Download
 
 Understand FMOD [licensing](https://www.fmod.com/licensing) and

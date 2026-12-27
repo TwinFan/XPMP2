@@ -127,21 +127,19 @@ bool XPSoundLoadFctPtr ()
 // MARK: Sound Files
 //
 
-SoundFile::SoundFile (SoundSystem* _pSndSys,
-                      const std::string& _filePath, bool _bLoop,
+SoundFile::SoundFile (const std::string& _filePath, bool _bLoop,
                       float _coneDir, float _conePitch,
                       float _coneInAngle, float _coneOutAngle, float _coneOutVol) :
-    pSndSys(_pSndSys), filePath(_filePath), bLoop(_bLoop),
+    filePath(_filePath), bLoop(_bLoop),
     coneDir(_coneDir), conePitch(_conePitch),
     coneInAngle(_coneInAngle), coneOutAngle(_coneOutAngle), coneOutVol(_coneOutVol)
 {}
     
 // Constructor, will load immediately and throw an exception if loading is unsuccessful
-SoundWAV::SoundWAV (SoundSystem* _pSndSys,
-                    const std::string& _filePath, bool _bLoop,
+SoundWAV::SoundWAV (const std::string& _filePath, bool _bLoop,
                     float _coneDir, float _conePitch,
                     float _coneInAngle, float _coneOutAngle, float _coneOutVol) :
-SoundFile(_pSndSys, _filePath, _bLoop, _coneDir, _conePitch,
+SoundFile(_filePath, _bLoop, _coneDir, _conePitch,
           _coneInAngle, _coneOutAngle, _coneOutVol)
 {
     // Directly try to read the WAV file, will throw exceptions if it doesn't work
@@ -418,9 +416,9 @@ void SoundSystem::RemoveChn (uint64_t sndId)
     mapChn.erase(sndId);
 }
 
-
-
-
+//
+// MARK: SoundSystemXP
+//
 
 // Constructor, throws exception if XP sound system unavailable (prior to XP12.04)
 SoundSystemXP::SoundSystemXP()
@@ -439,7 +437,7 @@ bool SoundSystemXP::LoadSoundFile (const std::string& _sndName,
 {
     try {
         // Create the sound file object, loading the file into memory
-        SoundFilePtr p = std::make_unique<SoundWAV>(this, _filePath, _bLoop,
+        SoundFilePtr p = std::make_unique<SoundWAV>(_filePath, _bLoop,
                                                     _coneDir, _conePitch,
                                                     _coneInAngle,
                                                     _coneOutAngle, _coneOutVol);
@@ -592,19 +590,14 @@ void SoundSystemXP::SetPosOrientation (uint64_t sndId, const Aircraft& ac, bool 
         pChn->pSnd->coneOutVol <= 1.0f &&
         std::isfinite(coneVec.x) && 
         std::isfinite(coneVec.y) && 
-        std::isfinite(coneVec.z)) {
+        std::isfinite(coneVec.z))
+    {
         // Set cone info and orientation
         FMOD_LOG(gpXPLMSetAudioCone(pChn->pChn,
                                     pChn->pSnd->coneInAngle,
                                     pChn->pSnd->coneOutAngle,
                                     pChn->pSnd->coneOutVol,
                                     &coneVec));
-    } else {
-        // Log the invalid cone parameters to help debug the issue
-        //LOG_MSG(logWARN, "Skipping audio cone setting due to invalid parameters: "
-        //        "InAngle=%.2f, OutAngle=%.2f, OutVol=%.2f, Vec=(%.2f,%.2f,%.2f)",
-         //       pChn->pSnd->coneInAngle, pChn->pSnd->coneOutAngle, pChn->pSnd->coneOutVol,
-          //      coneVec.x, coneVec.y, coneVec.z);
     }
 }
 
@@ -631,9 +624,8 @@ void SoundSystemXP::SetMute (uint64_t sndId, bool bMute)
 }
 
 // Set Master Volume, effectively a multiplicator to SetVolume()
-void SoundSystemXP::SetMasterVolume (float v)
+void SoundSystemXP::SetMasterVolume ()
 {
-    volMaster = v;                          // save master volume internally
     if (bAllMuted) return;                  // no need to touch volume if currently muted
     AllChnSetVol();                         // Otherwise update all channels
 }
@@ -641,7 +633,7 @@ void SoundSystemXP::SetMasterVolume (float v)
 // Mute all sounds (temporarily)
 void SoundSystemXP::SetAllMute (bool bMute)
 {
-    bAllMuted = bMute;                      // save the global mute status
+    SoundSystem::SetAllMute(bMute);         // save the global mute status
     AllChnSetVol();                         // update all channels
 }
 
@@ -649,7 +641,7 @@ void SoundSystemXP::SetAllMute (bool bMute)
 bool SoundSystemXP::GetAudioDeviceName (int i, std::string& devName) const
 {
     if (i == 0) {
-        devName = "X-Plane";
+        devName = "X-Plane Environmental";
         return true;
     }
     return false;
@@ -673,7 +665,8 @@ void SoundSystemXP::ChnSetVol (const SoundChannel& chn)
 {
     if (!chn.pChn) return;
     FMOD_LOG(gpXPLMSetAudioVolume(chn.pChn,
-                                  chn.bMuted || bAllMuted ? 0.0f : (chn.vol * volMaster)));
+                                  chn.bMuted || bAllMuted ? 0.0f :
+                                  (chn.vol * XPMP2::glob.sndMasterVol)));
 }
 
 // Update all channels' volume
@@ -785,9 +778,9 @@ void Aircraft::SoundVolume (uint64_t sndId, float vol)
 // Mute/Unmute all sounds of the airplane temporarily
 void Aircraft::SoundMuteAll (bool bMute)
 {
-    if (!gpSndSys) return;
-    for (uint64_t sndId: chnList)               // mute all channels of the aircraft
-        gpSndSys->SetMute(sndId, bMute);
+    if (gpSndSys)
+        for (uint64_t sndId: chnList)               // mute all channels of the aircraft
+            gpSndSys->SetMute(sndId, bMute);
     bChnMuted = bMute;                          // aircraft muted?
     if (!chnList.empty()) {
         LOG_MATCHING(logDEBUG, "Aircraft %08X (%s): Sound %s",
@@ -1009,9 +1002,15 @@ void SoundInit ()
     glob.bSoundAvail = false;
     
 #if INCLUDE_FMOD_SOUND + 0 >= 1
-    // Create an FMOD instance, which itself will first try to get the XP FMOD instance
+    // Create an FMOD instance
     try {
-        gpSndSys = new SoundSystemFMOD(glob.bSoundForceFmodInstance);
+        // Try attaching to X-Plane first (if not forcing own instance, and XP is available)
+        f_XPLMGetFMODChannelGroup* pXPLMGetFMODChannelGroup = (f_XPLMGetFMODChannelGroup*) XPLMFindSymbol("XPLMGetFMODChannelGroup");
+        if (!glob.bSoundForceFmodInstance && pXPLMGetFMODChannelGroup)
+            gpSndSys = new SoundSystemFMOD_XP(pXPLMGetFMODChannelGroup);
+        // otherwise create an own FMOD instance
+        else
+            gpSndSys = new SoundSystemFMODInstance();
     }
     FMOD_CATCH
     catch (const std::runtime_error& e) {
@@ -1034,7 +1033,6 @@ void SoundInit ()
 
     // Some more initializations
     glob.bSoundAvail = true;
-    gpSndSys->SetMasterVolume(glob.sndMasterVol);
     SoundLoadXPSounds();
 }
 
@@ -1112,7 +1110,7 @@ void XPMPSoundSetMasterVolume (float fVol)
 {
     XPMP2::glob.sndMasterVol = fVol;
     if (XPMP2::gpSndSys)
-        XPMP2::gpSndSys->SetMasterVolume(fVol);
+        XPMP2::gpSndSys->SetMasterVolume();
 }
 
 // Mute all sounds (temporarily)

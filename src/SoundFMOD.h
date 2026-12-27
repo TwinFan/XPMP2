@@ -53,8 +53,6 @@ public:
     
     /// Return the FMOD sound
     FMOD_SOUND* GetSnd() const { return pSound; }
-    /// Return the FMOD sound system (a type cast of `pSndSys`)
-    SoundSystemFMOD* GetFmodSys() const;
 };
 
 
@@ -63,70 +61,46 @@ class SoundSystemFMOD : public SoundSystem {
 protected:
     static SoundSystemFMOD* me;                         ///< static pointer to myself
     FMOD_SYSTEM*            pFmodSystem = nullptr;      ///< FMOD system
-    bool                    bAttachedToXp = false;      ///< Are we attached to XP's FMOD system? Means: We don't own `*pFmodSystem`!
     unsigned int            fmodVer = 0;                ///< FMOD version
     FMOD_CHANNELGROUP*      pChnGrp = nullptr;          ///< Our channel group that we place everything under
     bool                    bLowPass = false;           ///< Low Pass filter currently active?
 public:
-    /// @brief Construtor, throws exception if FMOD sound system cannot be initialized
-    /// @details There are two ways: Attach to XP's existing FMOD instance,
-    ///          which is the preferred way.
-    /// @param bForceOwnInstance Don't try XP, only go down creating our own instance
-    SoundSystemFMOD (bool bForceOwnInstance);
+    /// @brief Constructor
+    SoundSystemFMOD ();
     /// Destructor
     ~SoundSystemFMOD() override;
     
     /// @brief Loads a sound file so it becomes ready to play
-    /// @note In this sound system, we can only deal with `WAV` files as we have to read the ourselves
     bool LoadSoundFile (const std::string& _sndName,
                         const std::string& _filePath, bool _bLoop,
                         float _coneDir, float _conePitch,
                         float _coneInAngle, float _coneOutAngle, float _coneOutVol) override;
-
+    
     /// Use pre-v2 FMOD version structures?
     bool UsePreV2Fmod() { return fmodVer < 0x00020000; }
     /// Return the FMOD sound system
     FMOD_SYSTEM* GetSys() const { return pFmodSystem; }
     /// Return the FMOD version
     unsigned int GetVer() const { return fmodVer; }
-
+    
     /// @brief Enables/disables FMOD logging
     /// @note FMOD Logging only works if linked to the `L` versions of the FMOD library
     void SoundLogEnable (bool bEnable = true);
-
+    
     /// Play a new sound, returns an id for that sound
     uint64_t Play (const std::string& sndName, float vol, const Aircraft& ac) override;
     /// Stop the sound
     void Stop (uint64_t sndId) override;
     /// Update sound's position and orientation
     void SetPosOrientation (uint64_t sndId, const Aircraft& ac, bool bDoOrientation) override;
-    /// Set sound's volume
-    void SetVolume (uint64_t sndId, float vol) override;
-    /// Mute the sound (temporarily)
-    void SetMute (uint64_t sndId, bool bMute) override;
     
-    /// Any updates to be done at the end of the frame
-    void Update () override;
-    
-    /// Set Master Volume on our channel group
-    void SetMasterVolume (float volMaster) override;
-    /// Mute all sounds (temporarily)
-    void SetAllMute (bool bMute) override;
-    
-    /// Return list of possible audio devices
-    bool GetAudioDeviceName (int i, std::string& devName) const override;
-    /// Set a specific audio device as the output device, returns if it was found
-    bool SetAudioDevice (int i) override;
-    /// Get currently active audio device index
-    int GetActiveAudioDevice () const override;
-
     /// Is the sound id available?
     bool IsValid (uint64_t sndId) override;
     
 protected:
     /// Set low pass gain on all active sounds
     void SetLowPassGain (bool bOn);
-
+    
     /// @brief Callback function for when sound ends, allows for internal bookkeeping
     static FMOD_RESULT F_CALLBACK ChnCB(FMOD_CHANNELCONTROL *channelcontrol,
                                         FMOD_CHANNELCONTROL_TYPE controltype,
@@ -143,7 +117,78 @@ protected:
                                              int line,
                                              const char * func,
                                              const char *message);
+    
+    /// Read SoundChannel from FMOD Channel's user data
+    static uint64_t GetSndId (FMOD_CHANNEL* pFmodChn);
+};
 
+// In SDK400, these are defined in XPLMSound.h:
+typedef XPLM_API FMOD_CHANNELGROUP* (f_XPLMGetFMODChannelGroup)(XPLMAudioBus audioType);
+
+/// @brief Direct access to X-Plane's FMOD System
+class SoundSystemFMOD_XP : public SoundSystemFMOD {
+public:
+    /// @brief Constructor, throws exception if X-Plane's FMOD sound system cannot be found
+    SoundSystemFMOD_XP (f_XPLMGetFMODChannelGroup* pXPLMGetFMODChannelGroup);
+    /// Destructor
+    ~SoundSystemFMOD_XP() override;
+
+    /// Set sound's volume
+    void SetVolume (uint64_t sndId, float vol) override;
+    /// Mute the sound (temporarily)
+    void SetMute (uint64_t sndId, bool bMute) override;
+
+    /// Any updates to be done at the end of the frame
+    void Update () override;
+
+    /// Set Master Volume, effectively a multiplicator to SetVolume()
+    void SetMasterVolume () override;
+    /// Mute all sounds (temporarily)
+    void SetAllMute (bool bMute) override;
+    
+    /// Return possible audio devices: For X-Plane device, we don't interfere and only return "X-Plane"
+    bool GetAudioDeviceName (int i, std::string& devName) const override;
+    /// Set a specific audio device as the output device: For X-Plane, we only support "X-Plane" and don't actually interfere with X-Plane's output control
+    bool SetAudioDevice (int i) override;
+    /// Get currently active audio device index
+    int GetActiveAudioDevice () const override;
+
+protected:
+    /// Update an individual channel's volume, taking mute status and master volume into account
+    void ChnSetVol (const SoundChannel& chn);
+    /// Update all channels' volume
+    void AllChnSetVol ();
+};
+
+/// @brief Create a separate FMOD Instance
+class SoundSystemFMODInstance : public SoundSystemFMOD {
+public:
+    /// @brief Constructor, throws exception if FMOD sound system cannot be initialized
+    SoundSystemFMODInstance ();
+    /// Destructor releases the FMOD instance
+    ~SoundSystemFMODInstance() override;
+
+    /// Set Master Volume on our channel group
+    void SetMasterVolume () override;
+    /// Mute all sounds (temporarily)
+    void SetAllMute (bool bMute) override;
+    
+    /// Set sound's volume
+    void SetVolume (uint64_t sndId, float vol) override;
+    /// Mute the sound (temporarily)
+    void SetMute (uint64_t sndId, bool bMute) override;
+    
+    /// Any updates to be done at the end of the frame
+    void Update () override;
+    
+    /// Return list of possible audio devices
+    bool GetAudioDeviceName (int i, std::string& devName) const override;
+    /// Set a specific audio device as the output device, returns if it was found
+    bool SetAudioDevice (int i) override;
+    /// Get currently active audio device index
+    int GetActiveAudioDevice () const override;
+    
+protected:
     /// @brief Helper functon to set FMOD settings
     /// @details Implemented as template function so it works with both
     ///          `FMOD_ADVANCEDSETTINGS` and `FMOD_10830_ADVANCEDSETTINGS`
@@ -151,10 +196,8 @@ protected:
     template<class T_ADVSET>
     void SoundSetFmodSettings(T_ADVSET& advSet);
     
-    /// Read SoundChannel from FMOD Channel's user data
-    static uint64_t GetSndId (FMOD_CHANNEL* pFmodChn);
 };
 
-}
+};  // namespace
 
 #endif // INCLUDE_FMOD_SOUND

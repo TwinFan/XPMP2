@@ -79,8 +79,6 @@ extern FMOD_RESULT gFmodRes;
 // MARK: Sound Files
 //
 
-class SoundSystem;
-
 /// @brief Convert heading/pitch to normalized x/y/z vector
 /// @note Given all the trigonometric functions this is probably expensive,
 ///       so use with care and avoid in flight loop callback when unnecessary.
@@ -100,7 +98,6 @@ void FmodNormalizeHeadingPitch(float& head, float& pitch);
 /// @see For 3D cones also see https://www.fmod.com/docs/2.01/api/core-api-channelcontrol.html#channelcontrol_set3dconesettings
 class SoundFile {
 public:
-    SoundSystem* pSndSys = nullptr; ///< Sound system for which this object was created
     std::string filePath;           ///< File path to sound file
     bool bLoop = true;              ///< sound to be played in a loop?
     
@@ -114,8 +111,7 @@ public:
 public:
     /// @brief Construct a sound object from a file name and have it loaded asynchonously
     /// @throws FmodError in case of errors during `CreateSound`
-    SoundFile (SoundSystem* _pSndSys,
-               const std::string& _filePath, bool _bLoop,
+    SoundFile (const std::string& _filePath, bool _bLoop,
                float _coneDir, float _conePitch,
                float _coneInAngle, float _coneOutAngle, float _coneOutVol);
     
@@ -155,8 +151,7 @@ public:
     
 public:
     /// Constructor, will load immediately and throw an exception if loading is unsuccessful
-    SoundWAV (SoundSystem* _pSndSys,
-              const std::string& _filePath, bool _bLoop,
+    SoundWAV (const std::string& _filePath, bool _bLoop,
               float _coneDir, float _conePitch,
               float _coneInAngle, float _coneOutAngle, float _coneOutVol);
     
@@ -194,6 +189,7 @@ public:
 /// Base class for sound systems, practically empty
 class SoundSystem {
 protected:
+    bool    bAllMuted = false;      ///< All sounds (temporarily) muted?
     /// Map of all sounds, indexed by a sound name (type)
     mapSoundPtrTy mapSounds;
     /// Keeps track of currently playing sounds, their key serving as id
@@ -234,9 +230,9 @@ public:
     virtual void Update () = 0;
 
     /// Set Master Volume, effectively a multiplicator to SetVolume()
-    virtual void SetMasterVolume (float volMaster) = 0;
+    virtual void SetMasterVolume () = 0;
     /// Mute all sounds (temporarily)
-    virtual void SetAllMute (bool bMute) = 0;
+    virtual void SetAllMute (bool bMute) { bAllMuted = bMute; }
     
     /// Return possible audio devices, returns if `i` was valid and `devName` filled
     virtual bool GetAudioDeviceName (int i, std::string& devName) const = 0;
@@ -266,9 +262,6 @@ extern SoundSystem* gpSndSys;
 ///          and use those for playing sounds. Only PCM16 sounds from memory can be played
 ///          this way, which means that we need to read `WAV` files and load their PCM data to memory.
 class SoundSystemXP : public SoundSystem {
-protected:
-    float   volMaster = 1.0f;       ///< Master volume, effectively a multiplicator for individual volume
-    bool    bAllMuted = false;      ///< All sounds (temporarily) muted?
 public:
     /// Construtor, throws exception if XP sound system unavailable (prior to XP12.04)
     SoundSystemXP();
@@ -297,7 +290,7 @@ public:
     void Update () override {}
     
     /// Set Master Volume, effectively a multiplicator to SetVolume()
-    void SetMasterVolume (float volMaster) override;
+    void SetMasterVolume () override;
     /// Mute all sounds (temporarily)
     void SetAllMute (bool bMute) override;
 

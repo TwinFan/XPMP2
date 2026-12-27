@@ -206,8 +206,6 @@ const char *    XPMPMultiplayerInit(const char* inPluginName,
     AIMultiInit();
     MapInit();
     RemoteInit();
-    if (glob.bSoundOnStartup)
-        XPMPSoundEnable(true);
     
     // Load related.txt
     ret = RelatedLoad(glob.pathRelated.data(), glob.pathRelated.size());

@@ -64,7 +64,7 @@ SoundFMOD::SoundFMOD (SoundSystemFMOD* _pSndSys,
                       const std::string& _filePath, bool _bLoop,
                       float _coneDir, float _conePitch,
                       float _coneInAngle, float _coneOutAngle, float _coneOutVol) :
-SoundFile(_pSndSys, _filePath, _bLoop, _coneDir, _conePitch, _coneInAngle, _coneOutAngle, _coneOutVol)
+SoundFile(_filePath, _bLoop, _coneDir, _conePitch, _coneInAngle, _coneOutAngle, _coneOutVol)
 {
     FMOD_TEST(FMOD_System_CreateSound(_pSndSys->GetSys(), filePath.c_str(),
                                       (bLoop ? FMOD_LOOP_NORMAL : FMOD_LOOP_OFF) |
@@ -100,22 +100,15 @@ bool SoundFMOD::isReady ()
     return false;
 }
 
-// Return the FMOD sound system
-SoundSystemFMOD* SoundFMOD::GetFmodSys() const
-{
-    return dynamic_cast<SoundSystemFMOD*>(pSndSys);
-}
-
-
 //
-// MARK: Sound System
+// MARK: Sound System FMOD
 //
 
 // static pointer to myself
 SoundSystemFMOD* SoundSystemFMOD::me = nullptr;
 
 // Construtor, throws exception if XP sound system unavailable (prior to XP12.04)
-SoundSystemFMOD::SoundSystemFMOD (bool bForceOwnInstance)
+SoundSystemFMOD::SoundSystemFMOD ()
 {
     // Set pointer to myself
     me = this;
@@ -123,98 +116,11 @@ SoundSystemFMOD::SoundSystemFMOD (bool bForceOwnInstance)
     // Enable FMOD logging
     if (glob.logLvl == logDEBUG)
         SoundLogEnable(true);
-    
-    //
-    // *** Try attaching to X-Plane's FMOD
-    //
-    
-    // `while` loop eases breaking out of it, avoiding deeply nested `if`s
-    while (!bForceOwnInstance) {
-        // In SDK400, this is defined in XPLMSound.h, load dynamically to stay comptaible with earlier versions
-        typedef XPLM_API FMOD_CHANNELGROUP* (f_XPLMGetFMODChannelGroup)(XPLMAudioBus audioType);
-        f_XPLMGetFMODChannelGroup* pXPLMGetFMODChannelGroup = (f_XPLMGetFMODChannelGroup*)XPLMFindSymbol("XPLMGetFMODChannelGroup");
-        if (!pXPLMGetFMODChannelGroup) break;
-        
-        // Get the channel group that we add our sounds to
-        pChnGrp = pXPLMGetFMODChannelGroup(xplm_AudioExteriorEnvironment);
-        if (!pChnGrp) { LOG_MSG(logERR, "Did not get FMOD Channel Group for Environment sounds"); break; }
-
-        // From there, get the Core system Link
-        FMOD_TEST(FMOD_ChannelGroup_GetSystemObject(pChnGrp, &pFmodSystem));
-
-        bAttachedToXp = true;
-        FMOD_TEST(FMOD_System_GetVersion(pFmodSystem, &fmodVer));
-        LOG_MSG(logINFO, "Attached to X-Plane's FMOD instance, version %u.%02u.%02u",
-                fmodVer >> 16, (fmodVer & 0x0000ff00) >> 8,
-                fmodVer & 0x000000ff);
-        return;
-    }
-    
-    //
-    // *** Own FMOD Instance
-    //
-    
-    /// FMOD 1.08.30 version of FMOD_ADVANCEDSETTINGS
-    struct FMOD_10830_ADVANCEDSETTINGS
-    {
-        int                 cbSize;                     /* [w]   Size of this structure.  Use sizeof(FMOD_ADVANCEDSETTINGS)  NOTE: This must be set before calling System::getAdvancedSettings or System::setAdvancedSettings! */
-        int                 maxMPEGCodecs;              /* [r/w] Optional. Specify 0 to ignore. For use with FMOD_CREATECOMPRESSEDSAMPLE only.  MPEG   codecs consume 22,216 bytes per instance and this number will determine how many MPEG   channels can be played simultaneously. Default = 32. */
-        int                 maxADPCMCodecs;             /* [r/w] Optional. Specify 0 to ignore. For use with FMOD_CREATECOMPRESSEDSAMPLE only.  ADPCM  codecs consume  2,480 bytes per instance and this number will determine how many ADPCM  channels can be played simultaneously. Default = 32. */
-        int                 maxXMACodecs;               /* [r/w] Optional. Specify 0 to ignore. For use with FMOD_CREATECOMPRESSEDSAMPLE only.  XMA    codecs consume  6,263 bytes per instance and this number will determine how many XMA    channels can be played simultaneously. Default = 32. */
-        int                 maxVorbisCodecs;            /* [r/w] Optional. Specify 0 to ignore. For use with FMOD_CREATECOMPRESSEDSAMPLE only.  Vorbis codecs consume 16,512 bytes per instance and this number will determine how many Vorbis channels can be played simultaneously. Default = 32. */
-        int                 maxAT9Codecs;               /* [r/w] Optional. Specify 0 to ignore. For use with FMOD_CREATECOMPRESSEDSAMPLE only.  AT9    codecs consume 20,664 bytes per instance and this number will determine how many AT9    channels can be played simultaneously. Default = 32. */
-        int                 maxFADPCMCodecs;            /* [r/w] Optional. Specify 0 to ignore. For use with FMOD_CREATECOMPRESSEDSAMPLE only.  FADPCM codecs consume  2,232 bytes per instance and this number will determine how many FADPCM channels can be played simultaneously. Default = 32. */
-        int                 maxPCMCodecs;               /* [r/w] Optional. Specify 0 to ignore. For use with PS3 only.                          PCM    codecs consume  2,536 bytes per instance and this number will determine how many streams and PCM voices can be played simultaneously. Default = 32. */
-        int                 ASIONumChannels;            /* [r/w] Optional. Specify 0 to ignore. Number of channels available on the ASIO device. */
-        char              **ASIOChannelList;            /* [r/w] Optional. Specify 0 to ignore. Pointer to an array of strings (number of entries defined by ASIONumChannels) with ASIO channel names. */
-        FMOD_SPEAKER       *ASIOSpeakerList;            /* [r/w] Optional. Specify 0 to ignore. Pointer to a list of speakers that the ASIO channels map to.  This can be called after System::init to remap ASIO output. */
-        float               HRTFMinAngle;               /* [r/w] Optional.                      For use with FMOD_INIT_HRTF_LOWPASS.  The angle range (0-360) of a 3D sound in relation to the listener, at which the HRTF function begins to have an effect. 0 = in front of the listener. 180 = from 90 degrees to the left of the listener to 90 degrees to the right. 360 = behind the listener. Default = 180.0. */
-        float               HRTFMaxAngle;               /* [r/w] Optional.                      For use with FMOD_INIT_HRTF_LOWPASS.  The angle range (0-360) of a 3D sound in relation to the listener, at which the HRTF function has maximum effect. 0 = front of the listener. 180 = from 90 degrees to the left of the listener to 90 degrees to the right. 360 = behind the listener. Default = 360.0. */
-        float               HRTFFreq;                   /* [r/w] Optional. Specify 0 to ignore. For use with FMOD_INIT_HRTF_LOWPASS.  The cutoff frequency of the HRTF's lowpass filter function when at maximum effect. (i.e. at HRTFMaxAngle).  Default = 4000.0. */
-        float               vol0virtualvol;             /* [r/w] Optional. Specify 0 to ignore. For use with FMOD_INIT_VOL0_BECOMES_VIRTUAL.  If this flag is used, and the volume is below this, then the sound will become virtual.  Use this value to raise the threshold to a different point where a sound goes virtual. */
-        unsigned int        defaultDecodeBufferSize;    /* [r/w] Optional. Specify 0 to ignore. For streams. This determines the default size of the double buffer (in milliseconds) that a stream uses.  Default = 400ms */
-        unsigned short      profilePort;                /* [r/w] Optional. Specify 0 to ignore. For use with FMOD_INIT_PROFILE_ENABLE.  Specify the port to listen on for connections by the profiler application. */
-        unsigned int        geometryMaxFadeTime;        /* [r/w] Optional. Specify 0 to ignore. The maximum time in miliseconds it takes for a channel to fade to the new level when its occlusion changes. */
-        float               distanceFilterCenterFreq;   /* [r/w] Optional. Specify 0 to ignore. For use with FMOD_INIT_DISTANCE_FILTERING.  The default center frequency in Hz for the distance filtering effect. Default = 1500.0. */
-        int                 reverb3Dinstance;           /* [r/w] Optional. Specify 0 to ignore. Out of 0 to 3, 3d reverb spheres will create a phyical reverb unit on this instance slot.  See FMOD_REVERB_PROPERTIES. */
-        int                 DSPBufferPoolSize;          /* [r/w] Optional. Specify 0 to ignore. Number of buffers in DSP buffer pool.  Each buffer will be DSPBlockSize * sizeof(float) * SpeakerModeChannelCount.  ie 7.1 @ 1024 DSP block size = 8 * 1024 * 4 = 32kb.  Default = 8. */
-        unsigned int        stackSizeStream;            /* [r/w] Optional. Specify 0 to ignore. Specify the stack size for the FMOD Stream thread in bytes.  Useful for custom codecs that use excess stack.  Default 49,152 (48kb) */
-        unsigned int        stackSizeNonBlocking;       /* [r/w] Optional. Specify 0 to ignore. Specify the stack size for the FMOD_NONBLOCKING loading thread.  Useful for custom codecs that use excess stack.  Default 65,536 (64kb) */
-        unsigned int        stackSizeMixer;             /* [r/w] Optional. Specify 0 to ignore. Specify the stack size for the FMOD mixer thread.  Useful for custom dsps that use excess stack.  Default 49,152 (48kb) */
-        FMOD_DSP_RESAMPLER  resamplerMethod;            /* [r/w] Optional. Specify 0 to ignore. Resampling method used with fmod's software mixer.  See FMOD_DSP_RESAMPLER for details on methods. */
-        unsigned int        commandQueueSize;           /* [r/w] Optional. Specify 0 to ignore. Specify the command queue size for thread safe processing.  Default 2048 (2kb) */
-        unsigned int        randomSeed;                 /* [r/w] Optional. Specify 0 to ignore. Seed value that FMOD will use to initialize its internal random number generators. */
-    };
-    
-    // Create FMOD system and first of all determine its version,
-    // which depends a bit if run under XP11 or XP12 and the OS we are on.
-    // There are subtle difference in settings.
-    FMOD_TEST(FMOD_System_Create(&pFmodSystem, FMOD_VERSION));
-    FMOD_TEST(FMOD_System_GetVersion(pFmodSystem, &fmodVer));
-    LOG_MSG(logINFO, "Initializing FMOD version %u.%02u.%02u",
-            fmodVer >> 16, (fmodVer & 0x0000ff00) >> 8,
-            fmodVer & 0x000000ff);
-    FMOD_TEST(FMOD_System_Init(pFmodSystem, FMOD_NUM_VIRT_CHANNELS,
-                               FMOD_INIT_3D_RIGHTHANDED | FMOD_INIT_CHANNEL_LOWPASS | FMOD_INIT_VOL0_BECOMES_VIRTUAL, nullptr));
-    
-    // Set advanced settings, which are version-dependend
-    if (UsePreV2Fmod()) {
-        FMOD_10830_ADVANCEDSETTINGS oldAdvSet;
-        SoundSetFmodSettings(oldAdvSet);
-    } else {
-        FMOD_ADVANCEDSETTINGS advSet;
-        SoundSetFmodSettings(advSet);
-    }
-    
-    // The channel group we place all sounds under is the master channel group of this just created system
-    FMOD_TEST(FMOD_System_GetMasterChannelGroup(pFmodSystem, &pChnGrp));
 }
 
 // Destructor releases the FMOD sound system
 SoundSystemFMOD::~SoundSystemFMOD()
 {
-    if (!bAttachedToXp && pFmodSystem)
-        FMOD_System_Release(pFmodSystem);
     SoundLogEnable(false);                  // Disable FMOD logging
     me = nullptr;
     pFmodSystem = nullptr;
@@ -281,7 +187,6 @@ bool SoundSystemFMOD::LoadSoundFile (const std::string& _sndName,
     }
     return false;
 }
-
 
 
 // Callback function for when sound ends, allows for internal bookkeeping
@@ -408,30 +313,260 @@ void SoundSystemFMOD::SetPosOrientation (uint64_t sndId, const Aircraft& ac, boo
     FMOD_LOG(FMOD_Channel_Set3DConeOrientation(pChn->pChn, &coneVec));
 }
 
-// Set sound's volume
-void SoundSystemFMOD::SetVolume (uint64_t sndId, float vol)
+
+// Set low pass gain on all active sounds
+void SoundSystemFMOD::SetLowPassGain (bool bOn)
+{
+    // no change?
+    if (bLowPass == bOn) return;
+    bLowPass = bOn;
+    
+    // Setting LowPassGain on channel group-level didn't do the trick,
+    // so we iterate all sounds we know and set it individually
+    for (auto& p: mapChn) {
+        SoundChannel& chn = p.second;
+        if (chn.pChn) {
+            FMOD_LOG(FMOD_Channel_SetLowPassGain(chn.pChn, bOn ? FMOD_LOW_PASS_GAIN : 1.0f));
+        }
+    }
+}
+
+// Is the sound id available?
+bool SoundSystemFMOD::IsValid (uint64_t sndId)
 {
     SoundChannel* pChn = GetChn(sndId);
-    if (!pChn || !pChn->pChn) return;
+    if (!pChn) return false;
+
+    FMOD_BOOL bPlaying = false;
+    FMOD_LOG(FMOD_Channel_IsPlaying(pChn->pChn, &bPlaying));
+    return bPlaying;
+}
+
+// Read SoundChannel from FMOD Channel's user data
+uint64_t SoundSystemFMOD::GetSndId (FMOD_CHANNEL* pFmodChn)
+{
+    void* pVoid = nullptr;
+    FMOD_LOG(FMOD_Channel_GetUserData(pFmodChn, &pVoid));
+    return (uint64_t)pVoid;
+}
+
+//
+// MARK: Sound System X-Plane's FMOD
+//
+
+// @brief Constructor, throws exception if X-Plane's FMOD sound system cannot be found
+SoundSystemFMOD_XP::SoundSystemFMOD_XP (f_XPLMGetFMODChannelGroup* pXPLMGetFMODChannelGroup)
+{
+    // Get the channel group that we add our sounds to
+    // (This only works after plugin init, must be delayed to first flight loop callback)
+    pChnGrp = pXPLMGetFMODChannelGroup(xplm_AudioExteriorEnvironment);
+    if (!pChnGrp)
+        throw FmodError("XPLMGetFMODChannelGroup_from_flight_loop_only", FMOD_ERR_INITIALIZATION, __FILE__, __LINE__, __func__);
+    
+    // From there, get the Core system Link and its version
+    FMOD_TEST(FMOD_ChannelGroup_GetSystemObject(pChnGrp, &pFmodSystem));
+    FMOD_TEST(FMOD_System_GetVersion(pFmodSystem, &fmodVer));
+    LOG_MSG(logINFO, "Using X-Plane's FMOD instance, version %u.%02u.%02u",
+            fmodVer >> 16, (fmodVer & 0x0000ff00) >> 8,
+            fmodVer & 0x000000ff);
+}
+
+// Destructor
+SoundSystemFMOD_XP::~SoundSystemFMOD_XP()
+{}
+
+
+// Set sound's volume
+void SoundSystemFMOD_XP::SetVolume (uint64_t sndId, float vol)
+{
+    SoundChannel* pChn = GetChn(sndId);
+    if (!pChn) return;
     
     if (std::fabs(pChn->vol - vol) > 0.01) {
-        pChn->vol = vol;                        // Save its volume and set it
-        FMOD_LOG(FMOD_Channel_SetVolume(pChn->pChn, vol));
+        pChn->vol = vol;                        // Save its volume
+        ChnSetVol(*pChn);                       // Set the channel's volume
     }
 }
 
 // Mute the sound (temporarily)
-void SoundSystemFMOD::SetMute (uint64_t sndId, bool bMute)
+void SoundSystemFMOD_XP::SetMute (uint64_t sndId, bool bMute)
 {
     SoundChannel* pChn = GetChn(sndId);
-    if (!pChn || !pChn->pChn) return;
+    if (!pChn) return;
     
     pChn->bMuted = bMute;                   // Save its mute status
+    ChnSetVol(*pChn);                       // Set the channel's volume
+}
+
+// Any updates to be done at the end of the frame
+void SoundSystemFMOD_XP::Update ()
+{
+    // None, XP takes care of camera position, low pass gain etc.
+}
+
+// Set Master Volume, effectively a multiplicator to SetVolume()
+void SoundSystemFMOD_XP::SetMasterVolume ()
+{
+    if (bAllMuted) return;                  // no need to touch volume if currently muted
+    AllChnSetVol();                         // Otherwise update all channels' volume individually
+}
+
+// Mute all sounds (temporarily)
+void SoundSystemFMOD_XP::SetAllMute (bool bMute)
+{
+    SoundSystem::SetAllMute(bMute);         // save the global mute status
+    AllChnSetVol();                         // update all channels' volume individually
+}
+
+// Return list of possible audio devices: For X-Plane device, we don't interfere and only return "X-Plane"
+bool SoundSystemFMOD_XP::GetAudioDeviceName (int i, std::string& devName) const
+{
+    if (i == 0) {
+        devName = "X-Plane Environmental";
+        return true;
+    }
+    return false;
+}
+
+/// Set a specific audio device as the output device: For X-Plane, we only support "X-Plane" (0) and don't actually interfere with X-Plane's output control
+bool SoundSystemFMOD_XP::SetAudioDevice (int i)
+{
+    return i == 0;
+}
+
+// Get currently active audio device index
+int SoundSystemFMOD_XP::GetActiveAudioDevice () const
+{
+    return 0;
+}
+
+// Update an individual channel's volume, taking mute status and master volume into account
+void SoundSystemFMOD_XP::ChnSetVol (const SoundChannel& chn)
+{
+    if (!chn.pChn) return;
+    FMOD_LOG(FMOD_Channel_SetVolume(chn.pChn,
+                                    chn.bMuted || bAllMuted ? 0.0f :
+                                    (chn.vol * XPMP2::glob.sndMasterVol)));
+}
+
+// Update all channels' volume
+void SoundSystemFMOD_XP::AllChnSetVol ()
+{
+    for (const auto& i: mapChn)
+        ChnSetVol(i.second);
+}
+
+
+//
+// MARK: Sound System Own FMOD Instance
+//
+
+/// @brief Constructor, throws exception if FMOD sound system cannot be initialized
+SoundSystemFMODInstance::SoundSystemFMODInstance ()
+{
+    /// FMOD 1.08.30 version of FMOD_ADVANCEDSETTINGS
+    struct FMOD_10830_ADVANCEDSETTINGS
+    {
+        int                 cbSize;                     /* [w]   Size of this structure.  Use sizeof(FMOD_ADVANCEDSETTINGS)  NOTE: This must be set before calling System::getAdvancedSettings or System::setAdvancedSettings! */
+        int                 maxMPEGCodecs;              /* [r/w] Optional. Specify 0 to ignore. For use with FMOD_CREATECOMPRESSEDSAMPLE only.  MPEG   codecs consume 22,216 bytes per instance and this number will determine how many MPEG   channels can be played simultaneously. Default = 32. */
+        int                 maxADPCMCodecs;             /* [r/w] Optional. Specify 0 to ignore. For use with FMOD_CREATECOMPRESSEDSAMPLE only.  ADPCM  codecs consume  2,480 bytes per instance and this number will determine how many ADPCM  channels can be played simultaneously. Default = 32. */
+        int                 maxXMACodecs;               /* [r/w] Optional. Specify 0 to ignore. For use with FMOD_CREATECOMPRESSEDSAMPLE only.  XMA    codecs consume  6,263 bytes per instance and this number will determine how many XMA    channels can be played simultaneously. Default = 32. */
+        int                 maxVorbisCodecs;            /* [r/w] Optional. Specify 0 to ignore. For use with FMOD_CREATECOMPRESSEDSAMPLE only.  Vorbis codecs consume 16,512 bytes per instance and this number will determine how many Vorbis channels can be played simultaneously. Default = 32. */
+        int                 maxAT9Codecs;               /* [r/w] Optional. Specify 0 to ignore. For use with FMOD_CREATECOMPRESSEDSAMPLE only.  AT9    codecs consume 20,664 bytes per instance and this number will determine how many AT9    channels can be played simultaneously. Default = 32. */
+        int                 maxFADPCMCodecs;            /* [r/w] Optional. Specify 0 to ignore. For use with FMOD_CREATECOMPRESSEDSAMPLE only.  FADPCM codecs consume  2,232 bytes per instance and this number will determine how many FADPCM channels can be played simultaneously. Default = 32. */
+        int                 maxPCMCodecs;               /* [r/w] Optional. Specify 0 to ignore. For use with PS3 only.                          PCM    codecs consume  2,536 bytes per instance and this number will determine how many streams and PCM voices can be played simultaneously. Default = 32. */
+        int                 ASIONumChannels;            /* [r/w] Optional. Specify 0 to ignore. Number of channels available on the ASIO device. */
+        char              **ASIOChannelList;            /* [r/w] Optional. Specify 0 to ignore. Pointer to an array of strings (number of entries defined by ASIONumChannels) with ASIO channel names. */
+        FMOD_SPEAKER       *ASIOSpeakerList;            /* [r/w] Optional. Specify 0 to ignore. Pointer to a list of speakers that the ASIO channels map to.  This can be called after System::init to remap ASIO output. */
+        float               HRTFMinAngle;               /* [r/w] Optional.                      For use with FMOD_INIT_HRTF_LOWPASS.  The angle range (0-360) of a 3D sound in relation to the listener, at which the HRTF function begins to have an effect. 0 = in front of the listener. 180 = from 90 degrees to the left of the listener to 90 degrees to the right. 360 = behind the listener. Default = 180.0. */
+        float               HRTFMaxAngle;               /* [r/w] Optional.                      For use with FMOD_INIT_HRTF_LOWPASS.  The angle range (0-360) of a 3D sound in relation to the listener, at which the HRTF function has maximum effect. 0 = front of the listener. 180 = from 90 degrees to the left of the listener to 90 degrees to the right. 360 = behind the listener. Default = 360.0. */
+        float               HRTFFreq;                   /* [r/w] Optional. Specify 0 to ignore. For use with FMOD_INIT_HRTF_LOWPASS.  The cutoff frequency of the HRTF's lowpass filter function when at maximum effect. (i.e. at HRTFMaxAngle).  Default = 4000.0. */
+        float               vol0virtualvol;             /* [r/w] Optional. Specify 0 to ignore. For use with FMOD_INIT_VOL0_BECOMES_VIRTUAL.  If this flag is used, and the volume is below this, then the sound will become virtual.  Use this value to raise the threshold to a different point where a sound goes virtual. */
+        unsigned int        defaultDecodeBufferSize;    /* [r/w] Optional. Specify 0 to ignore. For streams. This determines the default size of the double buffer (in milliseconds) that a stream uses.  Default = 400ms */
+        unsigned short      profilePort;                /* [r/w] Optional. Specify 0 to ignore. For use with FMOD_INIT_PROFILE_ENABLE.  Specify the port to listen on for connections by the profiler application. */
+        unsigned int        geometryMaxFadeTime;        /* [r/w] Optional. Specify 0 to ignore. The maximum time in miliseconds it takes for a channel to fade to the new level when its occlusion changes. */
+        float               distanceFilterCenterFreq;   /* [r/w] Optional. Specify 0 to ignore. For use with FMOD_INIT_DISTANCE_FILTERING.  The default center frequency in Hz for the distance filtering effect. Default = 1500.0. */
+        int                 reverb3Dinstance;           /* [r/w] Optional. Specify 0 to ignore. Out of 0 to 3, 3d reverb spheres will create a phyical reverb unit on this instance slot.  See FMOD_REVERB_PROPERTIES. */
+        int                 DSPBufferPoolSize;          /* [r/w] Optional. Specify 0 to ignore. Number of buffers in DSP buffer pool.  Each buffer will be DSPBlockSize * sizeof(float) * SpeakerModeChannelCount.  ie 7.1 @ 1024 DSP block size = 8 * 1024 * 4 = 32kb.  Default = 8. */
+        unsigned int        stackSizeStream;            /* [r/w] Optional. Specify 0 to ignore. Specify the stack size for the FMOD Stream thread in bytes.  Useful for custom codecs that use excess stack.  Default 49,152 (48kb) */
+        unsigned int        stackSizeNonBlocking;       /* [r/w] Optional. Specify 0 to ignore. Specify the stack size for the FMOD_NONBLOCKING loading thread.  Useful for custom codecs that use excess stack.  Default 65,536 (64kb) */
+        unsigned int        stackSizeMixer;             /* [r/w] Optional. Specify 0 to ignore. Specify the stack size for the FMOD mixer thread.  Useful for custom dsps that use excess stack.  Default 49,152 (48kb) */
+        FMOD_DSP_RESAMPLER  resamplerMethod;            /* [r/w] Optional. Specify 0 to ignore. Resampling method used with fmod's software mixer.  See FMOD_DSP_RESAMPLER for details on methods. */
+        unsigned int        commandQueueSize;           /* [r/w] Optional. Specify 0 to ignore. Specify the command queue size for thread safe processing.  Default 2048 (2kb) */
+        unsigned int        randomSeed;                 /* [r/w] Optional. Specify 0 to ignore. Seed value that FMOD will use to initialize its internal random number generators. */
+    };
+    
+    // Create FMOD system and first of all determine its version,
+    // which depends a bit if run under XP11 or XP12 and the OS we are on.
+    // There are subtle difference in settings.
+    FMOD_TEST(FMOD_System_Create(&pFmodSystem, FMOD_VERSION));
+    FMOD_TEST(FMOD_System_GetVersion(pFmodSystem, &fmodVer));
+    LOG_MSG(logINFO, "Initializing FMOD version %u.%02u.%02u",
+            fmodVer >> 16, (fmodVer & 0x0000ff00) >> 8,
+            fmodVer & 0x000000ff);
+    FMOD_TEST(FMOD_System_Init(pFmodSystem, FMOD_NUM_VIRT_CHANNELS,
+                               FMOD_INIT_3D_RIGHTHANDED | FMOD_INIT_CHANNEL_LOWPASS | FMOD_INIT_VOL0_BECOMES_VIRTUAL, nullptr));
+    
+    // Set advanced settings, which are version-dependend
+    if (UsePreV2Fmod()) {
+        FMOD_10830_ADVANCEDSETTINGS oldAdvSet;
+        SoundSetFmodSettings(oldAdvSet);
+    } else {
+        FMOD_ADVANCEDSETTINGS advSet;
+        SoundSetFmodSettings(advSet);
+    }
+    
+    // The channel group we place all sounds under is the master channel group of this just created system
+    FMOD_TEST(FMOD_System_GetMasterChannelGroup(pFmodSystem, &pChnGrp));
+}
+
+// Destructor releases the FMOD instance
+SoundSystemFMODInstance::~SoundSystemFMODInstance()
+{
+    if (pFmodSystem)
+        FMOD_System_Release(pFmodSystem);
+}
+
+// Set Master Volume on our channel group
+void SoundSystemFMODInstance::SetMasterVolume ()
+{
+    FMOD_LOG(FMOD_ChannelGroup_SetVolume(pChnGrp, XPMP2::glob.sndMasterVol));
+}
+
+// Mute all sounds (temporarily)
+void SoundSystemFMODInstance::SetAllMute (bool bMute)
+{
+    SoundSystem::SetAllMute(bMute);
+    FMOD_LOG(FMOD_ChannelGroup_SetMute(pChnGrp, bMute));
+}
+
+// Set sound's volume
+void SoundSystemFMODInstance::SetVolume (uint64_t sndId, float vol)
+{
+    SoundChannel* pChn = GetChn(sndId);
+    if (!pChn) return;
+    
+    if (std::fabs(pChn->vol - vol) > 0.01) {
+        pChn->vol = vol;                        // Save its volume and set it
+        if (pChn->pChn) {
+            FMOD_LOG(FMOD_Channel_SetVolume(pChn->pChn, vol));
+        }
+    }
+}
+
+// Mute the sound (temporarily)
+void SoundSystemFMODInstance::SetMute (uint64_t sndId, bool bMute)
+{
+    SoundChannel* pChn = GetChn(sndId);
+    if (!pChn) return;
+    pChn->bMuted = bMute;                   // Save its mute status
+    
+    if (!pChn->pChn) return;
     FMOD_LOG(FMOD_Channel_SetMute(pChn->pChn, bMute));
 }
 
-// Any updates to be done at the end of the frame (not for XP system)
-void SoundSystemFMOD::Update ()
+// Any updates to be done at the end of the frame
+void SoundSystemFMODInstance::Update ()
 {
     // Update the listener position and orientation
     const FMOD_VECTOR posCam   = {
@@ -475,20 +610,8 @@ void SoundSystemFMOD::Update ()
     FMOD_LOG(FMOD_System_Update(pFmodSystem));
 }
 
-// Set Master Volume on our channel group
-void SoundSystemFMOD::SetMasterVolume (float volMaster)
-{
-    FMOD_LOG(FMOD_ChannelGroup_SetVolume(pChnGrp, volMaster));
-}
-
-// Mute all sounds (temporarily)
-void SoundSystemFMOD::SetAllMute (bool bMute)
-{
-    FMOD_LOG(FMOD_ChannelGroup_SetMute(pChnGrp, bMute));
-}
-
 // Return list of possible audio devices
-bool SoundSystemFMOD::GetAudioDeviceName (int i, std::string& devName) const
+bool SoundSystemFMODInstance::GetAudioDeviceName (int i, std::string& devName) const
 {
     // Get number of drivers first
     int numDevices = 0;
@@ -509,7 +632,7 @@ bool SoundSystemFMOD::GetAudioDeviceName (int i, std::string& devName) const
 }
 
 // Set a specific audio device as the output device, returns if it was found
-bool SoundSystemFMOD::SetAudioDevice (int i)
+bool SoundSystemFMODInstance::SetAudioDevice (int i)
 {
     // Get number of drivers first
     int numDevices = 0;
@@ -524,7 +647,7 @@ bool SoundSystemFMOD::SetAudioDevice (int i)
 }
 
 // Get currently active audio device index
-int SoundSystemFMOD::GetActiveAudioDevice () const
+int SoundSystemFMODInstance::GetActiveAudioDevice () const
 {
     int activeDev = 0;
     if (pFmodSystem) {
@@ -533,38 +656,9 @@ int SoundSystemFMOD::GetActiveAudioDevice () const
     return activeDev;
 }
 
-
-// Set low pass gain on all active sounds
-void SoundSystemFMOD::SetLowPassGain (bool bOn)
-{
-    // no change?
-    if (bLowPass == bOn) return;
-    bLowPass = bOn;
-    
-    // Setting LowPassGain on channel group-level didn't do the trick,
-    // so we iterate all sounds we know and set it individually
-    for (auto& p: mapChn) {
-        SoundChannel& chn = p.second;
-        if (chn.pChn) {
-            FMOD_LOG(FMOD_Channel_SetLowPassGain(chn.pChn, bOn ? FMOD_LOW_PASS_GAIN : 1.0f));
-        }
-    }
-}
-
-// Is the sound id available?
-bool SoundSystemFMOD::IsValid (uint64_t sndId)
-{
-    SoundChannel* pChn = GetChn(sndId);
-    if (!pChn) return false;
-
-    FMOD_BOOL bPlaying = false;
-    FMOD_LOG(FMOD_Channel_IsPlaying(pChn->pChn, &bPlaying));
-    return bPlaying;
-}
-
 // Helper functon to set FMOD settings
 template<class T_ADVSET>
-void SoundSystemFMOD::SoundSetFmodSettings(T_ADVSET& advSet)
+void SoundSystemFMODInstance::SoundSetFmodSettings(T_ADVSET& advSet)
 {
     memset(&advSet, 0, sizeof(advSet));
     advSet.cbSize = sizeof(advSet);
@@ -572,13 +666,7 @@ void SoundSystemFMOD::SoundSetFmodSettings(T_ADVSET& advSet)
     FMOD_TEST(FMOD_System_SetAdvancedSettings(pFmodSystem, (FMOD_ADVANCEDSETTINGS*)&advSet));
 }
 
-// Read SoundChannel from FMOD Channel's user data
-uint64_t SoundSystemFMOD::GetSndId (FMOD_CHANNEL* pFmodChn)
-{
-    void* pVoid = nullptr;
-    FMOD_LOG(FMOD_Channel_GetUserData(pFmodChn, &pVoid));
-    return (uint64_t)pVoid;
-}
+
 
 } // namespace XPMP2
 

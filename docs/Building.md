@@ -1,7 +1,7 @@
 # Building XPMP2 and the Sample Plugin
 
 The [XPMP2 Library](https://github.com/TwinFan/XPMP2) and
-the [XPMP2-Sample plugin]/https://github.com/TwinFan/XPMP2-Sample)
+the [XPMP2-Sample plugin](https://github.com/TwinFan/XPMP2-Sample)
 are now two separate GitHub repositories.
 
 It is recommended that you include `XPMP2` as a submodule in your project.

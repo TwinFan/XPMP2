@@ -84,6 +84,34 @@ void XPMP2InstanceSetPosition (XPLMInstanceRef hRef,
     }
 }
 
+/// One-time delayed initializations, called when creating the very first aircraft
+/// Can do stuff that's only possible once the sim is fully up and running
+void XPMP2OneTimeDelayedInit ()
+{
+    // Create the flight loop (scheduling it is later)
+    XPLMCreateFlightLoop_t cfl = {
+        sizeof(XPLMCreateFlightLoop_t),                 // size
+        xplm_FlightLoop_Phase_BeforeFlightModel,        // phase
+        Aircraft::FlightLoopCB,                         // callback function
+        (void*)xplm_FlightLoop_Phase_BeforeFlightModel  // refcon
+    };
+    gFlightLoopID = XPLMCreateFlightLoop(&cfl);
+    
+    // Enable sound now
+    if (glob.bSoundOnStartup)
+        XPMPSoundEnable(true);
+    
+    // Enforce TCAS/AI Control if global config says so
+    if (glob.eAIOverride == SWITCH_CFG_ON && !XPMPHasControlOfAIAircraft()) {
+        LOG_MSG(logDEBUG, "TCAS/AI Control enforced ON in an XPMP2.prf config file");
+        const char* sz = XPMPMultiplayerEnable();
+        if (sz && sz[0]) {
+            LOG_MSG(logWARN, "Forced enabling of TCAS/AI failed: %s", sz);
+        }
+    }
+}
+
+
 /// @brief The list of dataRefs we support to be read by the CSL Model (for gear, flaps, lights etc.)
 /// @details Can be extended by the user
 static std::vector<const char*> DR_NAMES = {
@@ -339,25 +367,9 @@ void Aircraft::Create (const std::string& _icaoType,
     
     // make sure the flight loop callback gets called if this was the first a/c
     if (glob.mapAc.size() == 1) {
-        // Create the flight loop callback (unscheduled) if not yet there
-        if (!gFlightLoopID) {
-            XPLMCreateFlightLoop_t cfl = {
-                sizeof(XPLMCreateFlightLoop_t),                 // size
-                xplm_FlightLoop_Phase_BeforeFlightModel,        // phase
-                FlightLoopCB,                                   // callback function
-                (void*)xplm_FlightLoop_Phase_BeforeFlightModel  // refcon
-            };
-            gFlightLoopID = XPLMCreateFlightLoop(&cfl);
-            
-            // Enforce TCAS/AI Control if global config says so
-            if (glob.eAIOverride == SWITCH_CFG_ON && !XPMPHasControlOfAIAircraft()) {
-                LOG_MSG(logDEBUG, "TCAS/AI Control enforced ON in an XPMP2.prf config file");
-                const char* sz = XPMPMultiplayerEnable();
-                if (sz && sz[0]) {
-                    LOG_MSG(logWARN, "Forced enabling of TCAS/AI failed: %s", sz);
-                }
-            }
-        }
+        // Do delayed init, including creating the flight loop callback (unscheduled) if not yet there
+        if (!gFlightLoopID)
+            XPMP2OneTimeDelayedInit();
         
         // Schedule the flight loop callback to be called next flight loop cycle
         XPLMScheduleFlightLoop(gFlightLoopID, -1.0f, 0);

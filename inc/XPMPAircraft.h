@@ -767,15 +767,15 @@ public:
     /// @returns Name of the sound to play, empty string if no sound shall play
     virtual std::string SoundGetName (SoundEventsTy sndEvent, float& volAdj) const;
 
-protected:
-
     /// @}
-
-    /// Internal: Flight loop callback function controlling update and movement of all planes
-    static float FlightLoopCB (float, float, int, void*);
+    
+protected:
 
     /// @name Internal Control Functions
     /// @{
+    
+    /// Internal: Flight loop callback function controlling update and movement of all planes
+    static float FlightLoopCB (float, float, int, void*);
 
     /// Internal: This puts the instance into XP's sky and makes it move
     void DoMove ();
@@ -806,6 +806,8 @@ protected:
 
     /// @}
 
+    // Delayed Init defines callback
+    friend void XPMP2OneTimeDelayedInit ();
     // These functions perform the TCAS target / multiplayer data updates
     friend void AIMultiUpdate ();
     friend size_t AIUpdateTCASTargets ();

@@ -58,6 +58,7 @@
 
 #include <cstdint>
 #include <cmath>
+#include <array>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -315,6 +316,11 @@ protected:
     
     /// Reverse-engineered lat/lon/alt, updated only once per second
     double lat1s = NAN, lon1s = NAN, alt1s_ft = NAN;
+    /// @brief True Up at the aircraft's position as a unit vector in X-Plane's local coordinates, updated only once per second
+    /// @details Starts as the local y axis, with which AttitudeTrueToLocal() changes nothing
+    std::array<double,3> trueUp     = { 0.0, 1.0,  0.0 };
+    /// True North at the aircraft's position as a unit vector in X-Plane's local coordinates, updated only once per second
+    std::array<double,3> trueNorth  = { 0.0, 0.0, -1.0 };
     
     /// Set by SetOnGrnd() with the timestamp when to reset SetTouchDown()
     float               tsResetTouchDown = NAN;
@@ -781,6 +787,10 @@ protected:
     void DoMove ();
     /// Internal: Processes once every second only stuff that doesn't require being computed every flight loop
     void DoEverySecondUpdates (float now, float secSinceBase);
+    /// Internal: Determine true Up and true North at the aircraft's position in local coordinates (about once per second)
+    void UpdateTrueDirs ();
+    /// Internal: Turn pitch/heading/roll from the true horizon and true north into X-Plane's local axes
+    void AttitudeTrueToLocal (XPLMDrawInfoDouble_t& di) const;
     /// Internal: Create/move contrails, implemented in Contrail.cpp
     void ContrailMove ();
     /// Internal: (Re)Assess if contrails are to be created

@@ -221,6 +221,12 @@ void GlobVars::UpdateCfgVals ()
     else if (i < 0) remoteCfg = SWITCH_CFG_OFF;
     else            remoteCfg = SWITCH_CFG_ON;
 
+    // Ask for converting attitude from true horizon/north to X-Plane's local axes
+    i = prefsFuncInt(XPMP_CFG_SEC_PLANES, XPMP_CFG_ITM_TRUE_ATTITUDE, eTrueAttitude);
+    if (i == 0)     eTrueAttitude = SWITCH_CFG_AUTO;    // planes on the ground only
+    else if (i < 0) eTrueAttitude = SWITCH_CFG_OFF;
+    else            eTrueAttitude = SWITCH_CFG_ON;
+
     // Contrails
     contrailAltMin_ft = prefsFuncInt(XPMP_CFG_SEC_PLANES, XPMP_CFG_ITM_CONTR_MIN_ALT, contrailAltMin_ft);
     contrailAltMax_ft = prefsFuncInt(XPMP_CFG_SEC_PLANES, XPMP_CFG_ITM_CONTR_MAX_ALT, contrailAltMax_ft);

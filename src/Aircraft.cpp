@@ -570,6 +570,19 @@ float Aircraft::FlightLoopCB(float _elapsedSinceLastCall, float, int _flCounter,
         // Need the camera's position to calculate the a/c's distance to it
         glob.UpdateCameraPos();
 
+        // Did X-Plane move the origin of its local coordinate system (as it does when shifting scenery)?
+        // Then all local coordinates changed at once and everything derived from them
+        // in DoEverySecondUpdates() is outdated and needs to be computed right now
+        static double latOrigin = NAN, lonOrigin = NAN;
+        double latOriginNow = NAN, lonOriginNow = NAN, altOriginNow = NAN;
+        XPLMLocalToWorld(0.0, 0.0, 0.0, &latOriginNow, &lonOriginNow, &altOriginNow);
+        const bool bOriginMoved = (latOriginNow != latOrigin) || (lonOriginNow != lonOrigin);
+        if (bOriginMoved) {
+            LOG_MSG(logDEBUG, "Origin of local coordinates now at %.4f / %.4f", latOriginNow, lonOriginNow);
+            latOrigin = latOriginNow;
+            lonOrigin = lonOriginNow;
+        }
+
         // give remote model the chance for some prep work
         RemoteAcEnqueueStarts(now);
 
@@ -593,7 +606,8 @@ float Aircraft::FlightLoopCB(float _elapsedSinceLastCall, float, int _flCounter,
                     // If requested, clamp to ground, ie. make sure it is not below ground
                     if (ac.bClampToGround || glob.bClampAll)
                         ac.ClampToGround();
-                    // Do some expensive stuff every second only
+                    // Do some expensive stuff every second only (or right now if the local coordinate system moved)
+                    if (bOriginMoved) ac.camTimLstUpd = 0.0f;
                     ac.DoEverySecondUpdates(now, secSinceBase);
                     // If required reset touch down animation
                     if (!std::isnan(ac.tsResetTouchDown) && (now >= ac.tsResetTouchDown)) {
@@ -636,6 +650,107 @@ float Aircraft::FlightLoopCB(float _elapsedSinceLastCall, float, int _flCounter,
     }
 }
 
+// Determine true Up and true North at the aircraft's position in local coordinates
+/// @details X-Plane's local coordinate system is cartesian, so its axes are east/up/south only
+///          at its origin. Anywhere else true "up" leans against the local y axis by
+///          (distance from origin) / (earth radius), about 0.009 degrees per kilometer,
+///          and true north is turned against -z by the convergence of the meridians.\n
+///          The true directions are taken from XPLMWorldToLocal of two points beside the aircraft
+///          (one above, one to the north), so no assumption about X-Plane's projection is made.
+///          They change only slowly with the aircraft's position, hence are computed once per second only.
+/// @note Expects `lat1s`, `lon1s`, `alt1s_ft` to have just been derived from `drawInfo`,
+///       see DoEverySecondUpdates()
+void Aircraft::UpdateTrueDirs ()
+{
+    // Start over with the local axes, with which AttitudeTrueToLocal() changes nothing
+    trueUp      = { 0.0, 1.0,  0.0 };
+    trueNorth   = { 0.0, 0.0, -1.0 };
+
+    // Conversion not wanted at all? Position unknown? No usable north at the poles?
+    if (glob.eTrueAttitude == SWITCH_CFG_OFF ||
+        std::isnan(lat1s) || std::isnan(lon1s) || std::isnan(alt1s_ft) ||
+        !(std::abs(lat1s) < 89.9))
+        return;
+
+    // A point 1000m above the aircraft and a point 0.01 degree (1.1km) to its north,
+    // in local coordinates and relative to the aircraft's position
+    const double alt_m = alt1s_ft * M_per_FT;
+    std::array<double,3> u, n;
+    XPLMWorldToLocal(lat1s,        lon1s, alt_m + 1000.0, &u[0], &u[1], &u[2]);
+    XPLMWorldToLocal(lat1s + 0.01, lon1s, alt_m,          &n[0], &n[1], &n[2]);
+    u[0] -= drawInfo.x;     u[1] -= drawInfo.y;     u[2] -= drawInfo.z;
+    n[0] -= drawInfo.x;     n[1] -= drawInfo.y;     n[2] -= drawInfo.z;
+
+    // True Up: unit vector
+    double len = std::hypot(u[0], u[1], u[2]);
+    if (!(len > 1.0)) return;                       // (also catches NAN)
+    for (double& d: u) d /= len;
+    // True North: remove the part along Up (the chord to the northern point dips below the horizon), then unit length
+    const double dot = n[0]*u[0] + n[1]*u[1] + n[2]*u[2];
+    for (size_t i = 0; i < 3; ++i) n[i] -= dot * u[i];
+    len = std::hypot(n[0], n[1], n[2]);
+    if (!(len > 1.0)) return;
+    for (double& d: n) d /= len;
+
+    trueUp      = u;
+    trueNorth   = n;
+}
+
+// Turn pitch/heading/roll from the true horizon and true north into X-Plane's local axes
+/// @details Aircraft::drawInfo holds the attitude as the plugin knows it: heading against true north,
+///          pitch and roll against the true horizon where the aircraft is.
+///          XPLMInstanceSetPosition, however, reads the three angles against the x/y/z axes of
+///          X-Plane's local coordinate system. Passed on unchanged, a plane standing with pitch 0
+///          away from the origin of that system has its nose wheel in the air on one heading
+///          and in the ground on the opposite one (about 20cm for a B744 50km off the origin).
+/// @see UpdateTrueDirs() for where the true directions come from,
+///      configuration item `XPMP_CFG_ITM_TRUE_ATTITUDE` for which planes this is applied to
+void Aircraft::AttitudeTrueToLocal (XPLMDrawInfoDouble_t& di) const
+{
+    constexpr double DEG2RAD = PI / 180.0;
+
+    // Switched off, or (by default) wanted for planes on the ground only?
+    if (glob.eTrueAttitude == SWITCH_CFG_OFF ||
+        (glob.eTrueAttitude == SWITCH_CFG_AUTO && !IsOnGrnd()))
+        return;
+
+    // True Up and North as determined about once a second,
+    // True East = North x Up (local axes are x=east, y=up, z=south at the origin, a right-handed system)
+    const std::array<double,3>& u = trueUp;
+    const std::array<double,3>& n = trueNorth;
+    const std::array<double,3> e = {
+        n[1]*u[2] - n[2]*u[1],
+        n[2]*u[0] - n[0]*u[2],
+        n[0]*u[1] - n[1]*u[0]
+    };
+
+    // The aircraft's forward, right, and up axes in true (east, up, north) components,
+    // X-Plane's order of rotation: heading, then pitch, then roll
+    const double psi = di.heading * DEG2RAD, the = di.pitch * DEG2RAD, phi = di.roll * DEG2RAD;
+    const double sPsi = std::sin(psi), cPsi = std::cos(psi);
+    const double sThe = std::sin(the), cThe = std::cos(the);
+    const double sPhi = std::sin(phi), cPhi = std::cos(phi);
+    const double fE =  cThe*sPsi,                   fU =  sThe,         fN = cThe*cPsi;
+    const double rE =  cPhi*cPsi + sPhi*sThe*sPsi,  rU = -sPhi*cThe,    rN = sPhi*sThe*cPsi - cPhi*sPsi;
+    const double tE =  sPhi*cPsi - cPhi*sThe*sPsi,  tU =  cPhi*cThe,    tN = -cPhi*sThe*cPsi - sPhi*sPsi;
+
+    // The same axes in local coordinates (of right and up only the y part is needed)
+    const double fX = fE*e[0] + fU*u[0] + fN*n[0];
+    const double fY = fE*e[1] + fU*u[1] + fN*n[1];
+    const double fZ = fE*e[2] + fU*u[2] + fN*n[2];
+    const double rY = rE*e[1] + rU*u[1] + rN*n[1];
+    const double tY = tE*e[1] + tU*u[1] + tN*n[1];
+
+    // Back to angles, now against the local axes
+    di.pitch = std::asin(std::clamp(fY, -1.0, 1.0)) / DEG2RAD;
+    if (std::hypot(fX, fZ) > 1e-6) {                // unless pointing straight up or down: then heading and roll stay as they are
+        double head = std::atan2(fX, -fZ) / DEG2RAD;
+        if (head < 0.0) head += 360.0;
+        di.heading = head;
+        di.roll = std::atan2(-rY, tY) / DEG2RAD;
+    }
+}
+
 // This puts the instance into XP's sky and makes it move
 void Aircraft::DoMove ()
 {
@@ -643,9 +758,13 @@ void Aircraft::DoMove ()
     if (IsRendered()) {
         // Already have instances? 
         if (!listInst.empty() || CreateInstances()) {
+            // X-Plane wants the attitude relative to its local axes;
+            // `drawInfo` itself keeps the true attitude for everybody else (TCAS, remote, map, the plugin)
+            XPLMDrawInfoDouble_t drawInfoLocal = drawInfo;
+            AttitudeTrueToLocal(drawInfoLocal);
             // Move the instances (this is probably the single most important line of code ;-) )
             for (XPLMInstanceRef hInst: listInst)
-                XPMP2InstanceSetPosition(hInst, &drawInfo, v.data());
+                XPMP2InstanceSetPosition(hInst, &drawInfoLocal, v.data());
             // Move/create contrails
             ContrailMove();
             // Update Sound
@@ -660,6 +779,7 @@ void Aircraft::DoEverySecondUpdates (float now, float secSinceBase)
     // Update plane's distance/bearing every second only (XP's network time)
     if (CheckEverySoOften(camTimLstUpd, 1.0f, now)) {
         GetLocation(lat1s, lon1s, alt1s_ft);        // convert position
+        UpdateTrueDirs();                           // true Up/North at that position
         UpdateDistBearingCamera(glob.posCamera);
         ComputeMapLabel();
         ContrailAutoUpdate();

@@ -144,6 +144,9 @@ public:
     bool            bClampAll   = false;
     /// Handle duplicate XPMP2::Aircraft::modeS_id by overwriting with unique id
     bool            bHandleDupId= false;
+    /// @brief Turn planes' attitude from true horizon/north into X-Plane's local axes before drawing?
+    /// @details Off: never; Auto (default): planes on the ground only; On: all planes
+    ThreeWaySwitchTy eTrueAttitude = SWITCH_CFG_AUTO;
     
     /// Replace dataRefs in `.obj` files on load? (defaults to OFF!)
     bool            bObjReplDataRefs = false;

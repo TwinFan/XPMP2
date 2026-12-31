@@ -292,6 +292,7 @@ constexpr XPMPPlaneID MAX_MODE_S_ID = 0x00FFFFFF;
 #define XPMP_CFG_ITM_CLAMPALL        "clamp_all_to_ground"  ///< Config key: Ensure no plane sinks below ground, no matter of XPMP2::Aircraft::bClampToGround
 #define XPMP_CFG_ITM_HANDLE_DUP_ID   "handle_dup_id"        ///< Config key: Boolean: If XPMP2::Aircraft::modeS_id already exists then assign a new unique one, overwrites XPMP2::Aircraft::modeS_id
 #define XPMP_CFG_ITM_SUPPORT_REMOTE  "support_remote"       ///< Config key: Support remote connections? `<0` force off, `0` default: on if in a networked or multiplayer setup, `>0` force on
+#define XPMP_CFG_ITM_TRUE_ATTITUDE   "true_attitude"        ///< Config key: Turn planes' attitude from true horizon/north into X-Plane's local axes before drawing? `<0` off, `0` default: planes on the ground only, `>0` all planes
 #define XPMP_CFG_ITM_CONTR_MIN_ALT   "contrail_min_alt"     ///< Config key: Minimum altitude in feet for automatic contrail generation
 #define XPMP_CFG_ITM_CONTR_MAX_ALT   "contrail_max_alt"     ///< Config key: Maximum altitude in feet for automatic contrail generation, set both min and max altitude to `0` to switch off automatic contrails
 #define XPMP_CFG_ITM_CONTR_LIFE      "contrail_life_time"   ///< Config key: Default maximum lifetime of contrail puffs in seconds, determines contrail length
@@ -314,6 +315,7 @@ constexpr XPMPPlaneID MAX_MODE_S_ID = 0x00FFFFFF;
 /// `planes  | clamp_all_to_ground | int  |    1    | Ensure no plane sinks below ground, no matter of XPMP2::Aircraft::bClampToGround`\n
 /// `planes  | handle_dup_id       | int  |    0    | Boolean: If XPMP2::Aircraft::modeS_id already exists then assign a new unique one, overwrites XPMP2::Aircraft::modeS_id`\n
 /// `planes  | support_remote      | int  |    0    | 3-state integer: Support remote connections? <0 force off, 0 default: on if in a networked or multiplayer setup, >0 force on`\n
+/// `planes  | true_attitude       | int  |    0    | 3-state integer: Turn planes' attitude from true horizon/north into X-Plane's local axes before drawing? <0 off, 0 default: planes on the ground only (see XPMP2::Aircraft::SetOnGrnd()), >0 all planes`\n
 /// `planes  | contrail_min_alt    | int  |  25000  | Minimum altitude in feet for automatic contrail generation`\n
 /// `planes  | contrail_max_alt    | int  |  45000  | Maximum altitude in feet for automatic contrail generation, set both min and max altitude to 0 to switch off automatic contrails`\n
 /// `planes  | contrail_life_time  | int  |   25    | Default maximum lifetime of contrail puffs in seconds, determines contrail length`\n
